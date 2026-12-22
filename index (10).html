@@ -1,0 +1,2438 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <title>NetPulse ISP — Gestión de Cobros y Portal del Cliente</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@0.469.0/dist/umd/lucide.min.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <style>
+    :root {
+      color-scheme: dark;
+    }
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      font-family: 'Inter', system-ui, -apple-system, sans-serif;
+      background: #0b0a0c;
+      color: #f5f5f4;
+      min-height: 100vh;
+      overflow-x: hidden;
+    }
+    .font-mono {
+      font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+    }
+
+    /* Fondo interactivo de red WISP */
+    #netPulseBgCanvas {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none;
+    }
+
+    /* Superficies glass obsidian */
+    .glass-panel {
+      background: linear-gradient(180deg, rgba(28, 22, 19, 0.84) 0%, rgba(16, 13, 11, 0.88) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.08);
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+    }
+
+    /* Tarjeta de membresía digital */
+    .membership-card {
+      position: relative;
+      overflow: hidden;
+      background: radial-gradient(circle at 85% 15%, rgba(249, 115, 22, 0.24) 0%, rgba(24, 18, 15, 0.96) 52%, rgba(12, 10, 9, 0.98) 100%);
+      border: 1px solid rgba(251, 146, 60, 0.32);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65), inset 0 1px 1px rgba(255, 237, 213, 0.22);
+    }
+    .membership-card::before {
+      content: "";
+      position: absolute;
+      inset: -40% -20% auto auto;
+      width: 240px;
+      height: 240px;
+      background: radial-gradient(circle, rgba(249, 115, 22, 0.26) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* Ticket digital de recibo */
+    .receipt-ticket {
+      background: linear-gradient(180deg, #171310 0%, #0d0b09 100%);
+      border: 1px dashed rgba(249, 115, 22, 0.45);
+      box-shadow: 0 24px 60px rgba(0, 0, 0, 0.75);
+    }
+
+    /* Botones con acabado glow, borde iluminado y relieve interior */
+    .btn-glow-orange,
+    .btn-glow-amber,
+    .btn-glow-emerald,
+    .btn-glow-rose,
+    .btn-glow-sky,
+    .btn-glow-slate {
+      transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+      cursor: pointer;
+    }
+    .btn-glow-orange:hover,
+    .btn-glow-amber:hover,
+    .btn-glow-emerald:hover,
+    .btn-glow-rose:hover,
+    .btn-glow-sky:hover,
+    .btn-glow-slate:hover {
+      filter: brightness(1.1);
+      transform: translateY(-1px);
+    }
+    .btn-glow-orange:active,
+    .btn-glow-amber:active,
+    .btn-glow-emerald:active,
+    .btn-glow-rose:active,
+    .btn-glow-sky:active,
+    .btn-glow-slate:active {
+      transform: translateY(0px) scale(0.985);
+    }
+
+    .btn-glow-orange {
+      background: linear-gradient(180deg, #f97316 0%, #c2410c 100%);
+      border: 1px solid rgba(254, 215, 170, 0.6);
+      box-shadow: 0 6px 22px rgba(249, 115, 22, 0.38), inset 0 1px 1px rgba(255, 237, 213, 0.55), inset 0 -2px 6px rgba(124, 45, 18, 0.65);
+      color: #fff7ed;
+    }
+    .btn-glow-amber {
+      background: linear-gradient(180deg, #f59e0b 0%, #b45309 100%);
+      border: 1px solid rgba(253, 230, 138, 0.58);
+      box-shadow: 0 6px 20px rgba(245, 158, 11, 0.32), inset 0 1px 1px rgba(254, 243, 199, 0.5), inset 0 -2px 6px rgba(120, 53, 15, 0.65);
+      color: #fffbeb;
+    }
+    .btn-glow-emerald {
+      background: linear-gradient(180deg, #10b981 0%, #047857 100%);
+      border: 1px solid rgba(167, 243, 208, 0.58);
+      box-shadow: 0 6px 20px rgba(16, 185, 129, 0.34), inset 0 1px 1px rgba(209, 250, 229, 0.5), inset 0 -2px 6px rgba(6, 78, 59, 0.65);
+      color: #ecfdf5;
+    }
+    .btn-glow-rose {
+      background: linear-gradient(180deg, #f43f5e 0%, #be123c 100%);
+      border: 1px solid rgba(254, 205, 211, 0.58);
+      box-shadow: 0 6px 20px rgba(244, 63, 94, 0.34), inset 0 1px 1px rgba(255, 228, 230, 0.5), inset 0 -2px 6px rgba(136, 19, 55, 0.65);
+      color: #fff1f2;
+    }
+    .btn-glow-sky {
+      background: linear-gradient(180deg, #0ea5e9 0%, #0369a1 100%);
+      border: 1px solid rgba(186, 230, 253, 0.58);
+      box-shadow: 0 6px 20px rgba(14, 165, 233, 0.34), inset 0 1px 1px rgba(224, 242, 254, 0.5), inset 0 -2px 6px rgba(12, 74, 110, 0.65);
+      color: #f0f9ff;
+    }
+    .btn-glow-slate {
+      background: linear-gradient(180deg, rgba(68, 64, 60, 0.85) 0%, rgba(28, 25, 23, 0.95) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42), inset 0 1px 1px rgba(255, 255, 255, 0.28), inset 0 -2px 6px rgba(0, 0, 0, 0.65);
+      color: #f5f5f4;
+    }
+
+    /* Badges / letreros con el mismo acabado glow, borde iluminado y relieve interior */
+    .badge-glow-emerald {
+      background: linear-gradient(180deg, rgba(16, 185, 129, 0.28) 0%, rgba(6, 78, 59, 0.45) 100%);
+      border: 1px solid rgba(110, 231, 183, 0.52);
+      box-shadow: 0 0 14px rgba(16, 185, 129, 0.28), inset 0 1px 1px rgba(209, 250, 229, 0.35), inset 0 -1px 4px rgba(6, 78, 59, 0.55);
+      color: #a7f3d0;
+    }
+    .badge-glow-amber {
+      background: linear-gradient(180deg, rgba(245, 158, 11, 0.26) 0%, rgba(120, 53, 15, 0.46) 100%);
+      border: 1px solid rgba(252, 211, 77, 0.52);
+      box-shadow: 0 0 14px rgba(245, 158, 11, 0.24), inset 0 1px 1px rgba(254, 243, 199, 0.32), inset 0 -1px 4px rgba(69, 26, 3, 0.55);
+      color: #fde68a;
+    }
+    .badge-glow-rose {
+      background: linear-gradient(180deg, rgba(244, 63, 94, 0.28) 0%, rgba(136, 19, 55, 0.48) 100%);
+      border: 1px solid rgba(253, 164, 175, 0.52);
+      box-shadow: 0 0 14px rgba(244, 63, 94, 0.28), inset 0 1px 1px rgba(255, 228, 230, 0.32), inset 0 -1px 4px rgba(76, 5, 25, 0.55);
+      color: #fecdd3;
+    }
+    .badge-glow-sky {
+      background: linear-gradient(180deg, rgba(14, 165, 233, 0.28) 0%, rgba(12, 74, 110, 0.48) 100%);
+      border: 1px solid rgba(186, 230, 253, 0.52);
+      box-shadow: 0 0 14px rgba(14, 165, 233, 0.28), inset 0 1px 1px rgba(224, 242, 254, 0.35), inset 0 -1px 4px rgba(12, 74, 110, 0.55);
+      color: #bae6fd;
+    }
+    .badge-glow-slate {
+      background: linear-gradient(180deg, rgba(68, 64, 60, 0.52) 0%, rgba(28, 25, 23, 0.72) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.24);
+      box-shadow: 0 0 12px rgba(255, 255, 255, 0.08), inset 0 1px 1px rgba(255, 255, 255, 0.28), inset 0 -1px 4px rgba(0, 0, 0, 0.55);
+      color: #f5f5f4;
+    }
+
+    /* Radar animado del Selector de Rol */
+    @keyframes radarPulse {
+      0% { transform: scale(0.85); opacity: 0.75; }
+      100% { transform: scale(2.15); opacity: 0; }
+    }
+    .radar-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      border: 1px solid rgba(249, 115, 22, 0.55);
+      animation: radarPulse 2.6s ease-out infinite;
+      pointer-events: none;
+    }
+    .radar-ring.delay-1 { animation-delay: 0.85s; }
+    .radar-ring.delay-2 { animation-delay: 1.7s; }
+
+    /* Toast con barra de progreso animada */
+    @keyframes toastBar {
+      from { transform: scaleX(1); }
+      to { transform: scaleX(0); }
+    }
+    .toast-progress {
+      transform-origin: left center;
+      animation: toastBar 3.2s linear forwards;
+    }
+
+    /* Impresión limpia dedicada exclusivamente al Ticket Digital */
+    button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible { outline: 2px solid #fdba74; outline-offset: 2px; }
+    @media (prefers-reduced-motion: reduce) { .radar-ring, .animate-pulse { animation: none; } }
+
+    @media print {
+      body > *:not(#receiptModal) { display: none !important; }
+      body * {
+        visibility: hidden !important;
+      }
+      #receiptModal,
+      #receiptModal * {
+        visibility: visible !important;
+      }
+      #receiptModal {
+        position: fixed !important;
+        inset: 0 !important;
+        background: #ffffff !important;
+        padding: 0 !important;
+        display: flex !important;
+        align-items: flex-start !important;
+        justify-content: center !important;
+      }
+      #receiptTicketPrint {
+        background: #ffffff !important;
+        color: #111827 !important;
+        border: 1px dashed #374151 !important;
+        box-shadow: none !important;
+        max-width: 360px !important;
+        width: 100% !important;
+      }
+      #receiptTicketPrint * {
+        color: #111827 !important;
+      }
+      .no-print {
+        display: none !important;
+      }
+    }
+
+    /* Interacción y transiciones */
+    @media screen and (prefers-reduced-motion: no-preference) {
+      @keyframes entrar { from { opacity:0; transform:translateY(14px); } }
+      @keyframes fundido { from { opacity:0; } }
+      @keyframes ventana { from { opacity:0; transform:translateY(24px) scale(.95); } }
+      @keyframes aviso { from { opacity:0; transform:translateX(40px); } }
+      @keyframes crecer { from { transform:scaleY(0); } }
+      @keyframes onda { to { transform:scale(1); opacity:0; } }
+      #roleGateView:not(.hidden), #pinLockOverlay:not(.hidden), #clientLoginView:not(.hidden),
+      #portalView:not(.hidden), #adminView:not(.hidden), .tab-panel:not(.hidden) { animation:entrar .35s ease-out; }
+      [id$="Modal"]:not(.hidden) { animation:fundido .2s; }
+      [id$="Modal"]:not(.hidden) > div { animation:ventana .3s cubic-bezier(.2,.9,.3,1.2); }
+      #toastContainer > div { animation:aviso .25s ease-out; }
+      #annualChart [title] { transform-origin:bottom; animation:crecer .6s ease-out; }
+      .onda { position:absolute; border-radius:50%; background:rgba(255,255,255,.4); transform:scale(0); animation:onda .55s ease-out forwards; pointer-events:none; }
+    }
+    [class*="btn-glow-"] { -webkit-tap-highlight-color:transparent; }
+    [class*="btn-glow-"]:active { filter:brightness(1.25); }
+  </style>
+<style>
+/* Adaptación para teléfono (en PC no cambia) */
+@media screen and (max-width: 760px) {
+  input, select, textarea { font-size: 16px !important; }
+  button, select { min-height: 42px; }
+  #adminView { padding: 10px 10px calc(24px + env(safe-area-inset-bottom)); }
+  div:has(> #monthSelect) { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; width: 100%; }
+  #monthSelect { grid-column: 1 / -1; width: 100%; }
+  #adminView nav { flex-wrap: nowrap; overflow-x: auto; padding-bottom: 6px; }
+  #adminView nav button { flex: 0 0 auto; }
+
+  /* Directorio: cada cliente es una tarjeta */
+  #tab-directory table { min-width: 0 !important; display: block; }
+  #tab-directory thead { display: none; }
+  #directoryTableBody { display: block; }
+  #directoryTableBody tr { display: grid; grid-template-columns: 1fr 1fr; padding: 10px 4px; }
+  #directoryTableBody td { display: block; padding: 4px 10px !important; min-width: 0; }
+  #directoryTableBody td:first-child, #directoryTableBody td:nth-child(4), #directoryTableBody td:last-child { grid-column: 1 / -1; }
+  #directoryTableBody td:first-child > div:first-child { font-size: 17px; }
+  #directoryTableBody td:nth-child(3) { text-align: right; }
+  #directoryTableBody td:last-child > div { display: grid; grid-template-columns: repeat(4, 1fr); gap: 6px; }
+  #directoryTableBody td:last-child > div > * { display: flex; align-items: center; justify-content: center; min-height: 44px; font-size: 13px; }
+
+  /* Hoja anual: el nombre se queda fijo al deslizar */
+  #tab-annual th:first-child, #tab-annual td:first-child { position: sticky; left: 0; background: #14110f; z-index: 1; max-width: 130px; }
+  #tab-annual td button { min-width: 36px; }
+  [id$="Modal"] { padding: 10px !important; align-items: flex-end !important; }
+  [id$="Modal"] > div { max-height: 90dvh; overflow-y: auto; }
+  #toastContainer { left: 10px; right: 10px; }
+}
+</style>
+</head>
+<body class="selection:bg-orange-500/30 selection:text-orange-200">
+  <!-- Fondo interactivo WISP -->
+  <canvas id="netPulseBgCanvas" aria-hidden="true"></canvas>
+
+  <!-- Contenedor principal -->
+  <div class="relative z-10 min-h-screen flex flex-col">
+
+    <!-- =========================================================
+         1. SELECTOR DE ROL (HOME)
+         ========================================================= -->
+    <section id="roleGateView" class="min-h-screen flex items-center justify-center p-4 sm:p-6">
+      <div class="w-full max-w-2xl glass-panel rounded-3xl p-6 sm:p-10 text-center">
+        <!-- Isotipo + Radar -->
+        <div class="relative w-20 h-20 mx-auto mb-5 flex items-center justify-center">
+          <span class="radar-ring"></span>
+          <span class="radar-ring delay-1"></span>
+          <span class="radar-ring delay-2"></span>
+          <div class="relative w-16 h-16 rounded-2xl btn-glow-orange flex items-center justify-center">
+            <svg viewBox="0 0 24 24" class="w-8 h-8 text-white" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M5 12.55a11 11 0 0 1 14.08 0" />
+              <path d="M1.42 9a16 16 0 0 1 21.16 0" />
+              <path d="M8.53 16.11a6 6 0 0 1 6.95 0" />
+              <line x1="12" y1="20" x2="12.01" y2="20" />
+            </svg>
+          </div>
+        </div>
+
+        <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full badge-glow-emerald text-[11px] font-mono uppercase tracking-wider mb-3">
+          <span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+          Nodo Central: En línea
+        </div>
+
+        <h1 class="text-3xl sm:text-4xl font-extrabold tracking-tight text-white">NetPulse <span class="text-orange-400">ISP</span></h1>
+        <p class="text-sm sm:text-base text-stone-400 mt-2 max-w-md mx-auto">
+          Control de cobranza, recibos digitales y portal de suscriptores para tu red WISP.
+        </p>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-8 text-left">
+          <button onclick="openAdminLogin()" class="group rounded-2xl p-5 glass-panel hover:border-orange-500/50 transition text-left cursor-pointer">
+            <div class="w-11 h-11 rounded-xl btn-glow-orange flex items-center justify-center mb-3">
+              <i data-lucide="shield-check" class="w-5 h-5"></i>
+            </div>
+            <h2 class="font-bold text-white text-lg">Administrador</h2>
+            <p class="text-xs text-stone-400 mt-1">Cobros, vencimientos, gastos, tickets y respaldos.</p>
+          </button>
+
+          <button onclick="openClientLogin()" class="group rounded-2xl p-5 glass-panel hover:border-emerald-500/50 transition text-left cursor-pointer">
+            <div class="w-11 h-11 rounded-xl btn-glow-emerald flex items-center justify-center mb-3">
+              <i data-lucide="user-check" class="w-5 h-5"></i>
+            </div>
+            <h2 class="font-bold text-white text-lg">Portal Cliente</h2>
+            <p class="text-xs text-stone-400 mt-1">Consulta tu estado, recibos, pagos y soporte.</p>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         2. LOGIN ADMINISTRADOR (con SHA-256 + salt + rate limit)
+         ========================================================= -->
+    <section id="pinLockOverlay" class="hidden min-h-screen flex items-center justify-center p-4">
+      <div class="w-full max-w-md glass-panel rounded-3xl p-6 sm:p-8">
+        <div class="flex items-center justify-between mb-6">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl btn-glow-orange flex items-center justify-center">
+              <i data-lucide="lock" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="font-bold text-white">Acceso Administrador</h2>
+              <p class="text-xs text-stone-400">SHA-256 + salt · Límite 5 intentos</p>
+            </div>
+          </div>
+          <button onclick="showRoleGate()" class="px-3 py-1.5 rounded-xl btn-glow-slate text-xs font-medium flex items-center gap-1.5">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            Volver
+          </button>
+        </div>
+
+        <form onsubmit="handleAdminLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs text-stone-400 mb-1.5">Contraseña de Administrador</label>
+            <input id="adminPasswordInput" maxlength="64" type="password" autocomplete="current-password" placeholder="Ingresa tu contraseña"
+              class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-4 py-3 text-sm text-white focus:outline-none focus:border-orange-500" />
+          </div>
+          <div id="adminLoginError" class="hidden text-xs rounded-xl px-3 py-2 badge-glow-rose"></div>
+          <button id="adminLoginBtn" type="submit" class="w-full py-3 rounded-xl btn-glow-orange font-semibold text-sm flex items-center justify-center gap-2">
+            <i data-lucide="log-in" class="w-4 h-4"></i>
+            Entrar al Panel
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         3. LOGIN CLIENTE (ID + NIP + rate limit)
+         ========================================================= -->
+    <section id="clientLoginView" class="hidden min-h-screen flex items-center justify-center p-4">
+      <div class="w-full max-w-md glass-panel rounded-3xl p-6 sm:p-8">
+        <div class="flex items-center justify-between mb-6">
+          <div class="flex items-center gap-3">
+            <div class="w-10 h-10 rounded-xl btn-glow-emerald flex items-center justify-center">
+              <i data-lucide="wifi" class="w-5 h-5"></i>
+            </div>
+            <div>
+              <h2 class="font-bold text-white">Portal del Cliente</h2>
+              <p class="text-xs text-stone-400">Ingresa tu ID y NIP de 4 dígitos</p>
+            </div>
+          </div>
+          <button onclick="showRoleGate()" class="px-3 py-1.5 rounded-xl btn-glow-slate text-xs font-medium flex items-center gap-1.5">
+            <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+            Volver
+          </button>
+        </div>
+
+        <form onsubmit="handleClientLogin(event)" class="space-y-4">
+          <div>
+            <label class="block text-xs text-stone-400 mb-1.5">ID de Cliente</label>
+            <input id="clientIdInput" maxlength="8" type="text" placeholder="Ej. CL-001"
+              class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-4 py-3 text-sm text-white uppercase font-mono focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div>
+            <label class="block text-xs text-stone-400 mb-1.5">NIP (4 dígitos)</label>
+            <input id="clientPinInput" maxlength="6" data-digits="6" type="password" inputmode="numeric" placeholder="••••"
+              class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-4 py-3 text-sm text-white font-mono focus:outline-none focus:border-emerald-500" />
+          </div>
+          <div id="clientLoginError" class="hidden text-xs rounded-xl px-3 py-2 badge-glow-rose"></div>
+          <button id="clientLoginBtn" type="submit" class="w-full py-3 rounded-xl btn-glow-emerald font-semibold text-sm flex items-center justify-center gap-2">
+            <i data-lucide="arrow-right-circle" class="w-4 h-4"></i>
+            Ingresar a mi Portal
+          </button>
+        </form>
+      </div>
+    </section>
+
+    <!-- =========================================================
+         4. PORTAL DEL CLIENTE
+         ========================================================= -->
+    <main id="portalView" class="hidden max-w-2xl w-full mx-auto px-4 py-6 space-y-5">
+      <header class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl btn-glow-orange flex items-center justify-center">
+            <i data-lucide="radio" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <p class="font-bold text-white leading-tight">NetPulse ISP</p>
+            <p class="text-[11px] text-stone-400">Mi Membresía Digital</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <button onclick="portalTestConnection()" id="portalVerifyBtn" class="px-3 py-1.5 rounded-full badge-glow-emerald text-[11px] font-mono flex items-center gap-1.5 hover:brightness-110 transition cursor-pointer">
+            <span id="portalNetDot" class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="portalNetText">Verificar</span>
+          </button>
+          <button onclick="showRoleGate()" class="px-3 py-1.5 rounded-full btn-glow-slate text-[11px] font-semibold">Salir</button>
+        </div>
+      </header>
+
+      <!-- Aviso global (si existe) -->
+      <div id="portalNoticeBanner" class="hidden rounded-2xl badge-glow-amber px-4 py-3 text-xs flex items-start gap-2.5">
+        <i data-lucide="megaphone" class="w-4 h-4 shrink-0 text-amber-300 mt-0.5"></i>
+        <span id="portalNoticeText"></span>
+      </div>
+
+      <!-- Tarjeta Principal: Membresía Digital -->
+      <section class="membership-card rounded-3xl p-5 sm:p-6">
+        <div class="relative z-10">
+          <div class="flex items-center justify-between gap-2 mb-1">
+            <div class="flex items-center gap-2">
+              <span id="portalClientId" class="font-mono text-xs font-bold tracking-wider text-orange-400">CL-001</span>
+              <span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full badge-glow-slate text-[10px] font-semibold">
+                <i data-lucide="badge-check" class="w-3 h-3 text-emerald-400"></i>
+                Verificado
+              </span>
+            </div>
+            <span id="portalStatusBadge" class="px-3 py-1 rounded-full text-xs font-semibold badge-glow-amber">Pendiente</span>
+          </div>
+
+          <h2 id="portalClientName" class="text-2xl font-extrabold text-white mt-2">—</h2>
+          <p id="portalDueCountdown" class="text-xs font-medium text-amber-300/90 mt-1">—</p>
+          <p id="portalClientNote" class="hidden text-xs text-stone-300/90 mt-2 bg-black/25 border border-white/10 rounded-xl px-3 py-2"></p>
+
+          <div class="grid grid-cols-3 gap-3 mt-5 pt-4 border-t border-white/10 text-center">
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-stone-400">Mensualidad</p>
+              <p id="portalClientPrice" class="font-mono font-bold text-white text-sm sm:text-base mt-0.5">$300</p>
+            </div>
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-stone-400">Día de Corte</p>
+              <p id="portalClientDay" class="font-mono font-bold text-white text-sm sm:text-base mt-0.5">Día 1</p>
+            </div>
+            <div>
+              <p class="text-[10px] uppercase tracking-wider text-stone-400">Año 2026</p>
+              <p id="portalPaidCount" class="font-mono font-bold text-emerald-300 text-sm sm:text-base mt-0.5">0/12</p>
+            </div>
+          </div>
+
+          <!-- Progreso anual -->
+          <div class="mt-4">
+            <div class="w-full h-2 rounded-full bg-stone-900/90 overflow-hidden border border-white/10">
+              <div id="portalYearProgress" class="h-full bg-gradient-to-r from-orange-500 to-emerald-400 transition-all duration-500" style="width: 0%"></div>
+            </div>
+          </div>
+
+          <!-- Acciones rápidas -->
+          <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mt-5">
+            <button onclick="openReceiptForPortal(currentMonthIndex)" class="py-2.5 px-3 rounded-xl btn-glow-orange text-xs font-semibold flex items-center justify-center gap-1.5">
+              <i data-lucide="receipt" class="w-4 h-4"></i>
+              Mi Recibo
+            </button>
+            <button onclick="openPayModal(portalClientId, currentMonthIndex)" class="py-2.5 px-3 rounded-xl btn-glow-emerald text-xs font-semibold flex items-center justify-center gap-1.5">
+              <i data-lucide="credit-card" class="w-4 h-4"></i>
+              Pagar Mes
+            </button>
+            <button onclick="openTicketModal()" class="col-span-2 sm:col-span-1 py-2.5 px-3 rounded-xl btn-glow-rose text-xs font-semibold flex items-center justify-center gap-1.5">
+              <i data-lucide="alert-triangle" class="w-4 h-4"></i>
+              Reportar Falla
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Apartado: Meses Atrasados / Pendientes (SOLO visible si realmente tiene adeudo) -->
+      <section id="portalOverdueSection" class="hidden glass-panel rounded-3xl p-5 border border-rose-500/35">
+        <div class="flex items-center justify-between gap-2 mb-3">
+          <h3 class="font-bold text-rose-200 text-sm flex items-center gap-2">
+            <i data-lucide="clock-alert" class="w-4 h-4 text-rose-400"></i>
+            Meses Atrasados / Pendientes
+          </h3>
+          <span id="portalOverdueTotal" class="px-2.5 py-0.5 rounded-full badge-glow-rose text-[11px] font-mono font-bold">$0</span>
+        </div>
+        <div id="portalOverdueList" class="flex flex-wrap gap-2"></div>
+      </section>
+
+      <!-- Historial del año -->
+      <section class="glass-panel rounded-3xl p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-bold text-white text-sm">Historial 2026</h3>
+          <button onclick="openChangeClientPinModal()" class="px-3 py-1 rounded-xl btn-glow-slate text-[11px] font-semibold flex items-center gap-1.5">
+            <i data-lucide="key-round" class="w-3.5 h-3.5"></i>
+            Cambiar NIP
+          </button>
+        </div>
+        <div id="portalMonthsGrid" class="grid grid-cols-3 sm:grid-cols-4 gap-2.5"></div>
+      </section>
+    </main>
+
+    <!-- =========================================================
+         5. PANEL ADMINISTRADOR
+         ========================================================= -->
+    <main id="adminView" class="hidden max-w-7xl w-full mx-auto px-4 sm:px-6 py-5 space-y-5">
+      <!-- Header -->
+      <header class="glass-panel rounded-3xl p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div class="flex items-center gap-3">
+          <div class="w-11 h-11 rounded-2xl btn-glow-orange flex items-center justify-center shrink-0">
+            <i data-lucide="activity" class="w-5 h-5"></i>
+          </div>
+          <div>
+            <h1 class="text-lg sm:text-xl font-extrabold text-white leading-tight">NetPulse <span class="text-orange-400">ISP</span></h1>
+            <p class="text-xs text-stone-400">Panel de Control Administrativo</p>
+          </div>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <select id="monthSelect" onchange="changeMonth(this.value)"
+            class="rounded-xl bg-stone-950/90 border border-white/15 px-3 py-2 text-xs font-semibold text-white focus:outline-none focus:border-orange-500"></select>
+          <button onclick="openAddClientModal()" class="px-3.5 py-2 rounded-xl btn-glow-orange text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="user-plus" class="w-4 h-4"></i>
+            Nuevo Cliente
+          </button>
+          <button onclick="lockApp()" class="px-3.5 py-2 rounded-xl btn-glow-slate text-xs font-semibold flex items-center gap-1.5">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+            Bloquear
+          </button>
+        </div>
+      </header>
+
+      <!-- KPIs -->
+      <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+        <div class="glass-panel rounded-2xl p-4">
+          <p class="text-[11px] uppercase tracking-wider text-stone-400">Recaudado (Mes)</p>
+          <p id="kpiCollected" class="text-xl sm:text-2xl font-extrabold font-mono text-emerald-300 mt-1">$0</p>
+          <p id="kpiCollectedSub" class="text-[11px] text-stone-400 mt-1">0 pagados</p>
+        </div>
+        <div class="glass-panel rounded-2xl p-4">
+          <p class="text-[11px] uppercase tracking-wider text-stone-400">Pendiente (Mes)</p>
+          <p id="kpiPending" class="text-xl sm:text-2xl font-extrabold font-mono text-amber-300 mt-1">$0</p>
+          <p id="kpiPendingSub" class="text-[11px] text-stone-400 mt-1">0 pendientes</p>
+        </div>
+        <div class="glass-panel rounded-2xl p-4">
+          <p class="text-[11px] uppercase tracking-wider text-stone-400">Gastos (Mes)</p>
+          <p id="kpiExpenses" class="text-xl sm:text-2xl font-extrabold font-mono text-rose-300 mt-1">$0</p>
+          <p id="kpiNet" class="text-[11px] text-stone-400 mt-1">Neto: $0</p>
+        </div>
+        <div class="glass-panel rounded-2xl p-4 border border-rose-500/25">
+          <div class="flex items-start justify-between gap-2">
+            <div>
+              <p class="text-[11px] uppercase tracking-wider text-rose-200/90">Adeudo 2+ Meses</p>
+              <p id="kpiMultiDebt" class="text-xl sm:text-2xl font-extrabold font-mono text-rose-300 mt-1">$0</p>
+              <p id="kpiMultiDebtCount" class="text-[11px] text-stone-400 mt-1">0 clientes</p>
+            </div>
+            <button onclick="setQuickFilter('multi')" class="px-2.5 py-1 rounded-lg btn-glow-rose text-[10px] font-bold">Ver lista</button>
+          </div>
+        </div>
+      </section>
+
+      <!-- Tabs de navegación -->
+      <nav class="flex flex-wrap gap-2">
+        <button data-tab="directory" onclick="switchTab('directory')" class="tab-btn px-4 py-2 rounded-xl text-xs font-semibold btn-glow-orange">Directorio</button>
+        <button data-tab="calendar" onclick="switchTab('calendar')" class="tab-btn px-4 py-2 rounded-xl text-xs font-semibold btn-glow-slate">Calendario</button>
+        <button data-tab="annual" onclick="switchTab('annual')" class="tab-btn px-4 py-2 rounded-xl text-xs font-semibold btn-glow-slate">Hoja Anual</button>
+        <button data-tab="expenses" onclick="switchTab('expenses')" class="tab-btn px-4 py-2 rounded-xl text-xs font-semibold btn-glow-slate">Gastos</button>
+        <button data-tab="tickets" onclick="switchTab('tickets')" class="tab-btn px-4 py-2 rounded-xl text-xs font-semibold btn-glow-slate">Tickets <span id="openTicketsBadge" class="ml-1 hidden px-1.5 py-0.5 rounded-full badge-glow-rose text-[10px]">0</span></button>
+        <button data-tab="settings" onclick="switchTab('settings')" class="tab-btn px-4 py-2 rounded-xl text-xs font-semibold btn-glow-slate">Respaldo y Aviso</button>
+      </nav>
+
+      <!-- TAB: DIRECTORIO -->
+      <section id="tab-directory" class="tab-panel glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-3">
+          <div class="relative flex-1 max-w-md">
+            <i data-lucide="search" class="w-4 h-4 text-stone-400 absolute left-3.5 top-1/2 -translate-y-1/2"></i>
+            <input id="searchInput" maxlength="60" oninput="renderDirectory()" type="text" placeholder="Buscar por nombre, ID o nota..."
+              class="w-full rounded-xl bg-stone-950/80 border border-white/10 pl-10 pr-4 py-2.5 text-sm text-white focus:outline-none focus:border-orange-500" />
+          </div>
+          <div class="flex flex-wrap items-center gap-2">
+            <button onclick="setQuickFilter('all')" id="flt-all" class="px-3 py-1.5 rounded-xl text-xs font-semibold btn-glow-slate">Todos</button>
+            <button onclick="setQuickFilter('due')" id="flt-due" class="px-3 py-1.5 rounded-xl text-xs font-semibold btn-glow-amber">Vencen hoy / Atrasados</button>
+            <button onclick="setQuickFilter('verify')" id="flt-verify" class="px-3 py-1.5 rounded-xl text-xs font-semibold btn-glow-sky">Por verificar</button>
+            <button onclick="setQuickFilter('multi')" id="flt-multi" class="px-3 py-1.5 rounded-xl text-xs font-semibold btn-glow-rose">Adeudo 2+ meses</button>
+          </div>
+        </div>
+
+        <div class="overflow-x-auto rounded-2xl border border-white/10">
+          <table class="w-full text-left text-xs sm:text-sm min-w-[760px]">
+            <thead class="bg-stone-950/70 text-stone-400 uppercase text-[10px] tracking-wider">
+              <tr>
+                <th class="py-3 px-4">Cliente</th>
+                <th class="py-3 px-4">Corte</th>
+                <th class="py-3 px-4">Tarifa</th>
+                <th class="py-3 px-4">Estado (Mes)</th>
+                <th class="py-3 px-4 text-right">Acciones</th>
+              </tr>
+            </thead>
+            <tbody id="directoryTableBody" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB: CALENDARIO -->
+      <section id="tab-calendar" class="tab-panel hidden glass-panel rounded-3xl p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-bold text-white">Calendario de Cortes</h3>
+          <span class="text-xs text-stone-400 font-mono" id="calendarMonthLabel"></span>
+        </div>
+        <div id="calendarGrid" class="grid grid-cols-2 sm:grid-cols-4 md:grid-cols-7 gap-2.5"></div>
+      </section>
+
+      <!-- TAB: HOJA ANUAL -->
+      <section id="tab-annual" class="tab-panel hidden glass-panel rounded-3xl p-4 sm:p-5">
+        <div class="flex items-center justify-between mb-4">
+          <h3 class="font-bold text-white">Matriz Anual 2026</h3>
+          <p class="text-xs text-stone-400">Haz clic en cualquier mes para marcar Pagado / Pendiente</p>
+        </div>
+        <div class="overflow-x-auto rounded-2xl border border-white/10">
+          <table class="w-full text-left text-xs min-w-[920px]">
+            <thead id="annualHead" class="bg-stone-950/80 text-stone-400 uppercase text-[10px]"></thead>
+            <tbody id="annualBody" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </section>
+
+      <!-- TAB: GASTOS + GRÁFICA -->
+      <section id="tab-expenses" class="tab-panel hidden space-y-4">
+        <div class="glass-panel rounded-3xl p-4 sm:p-5">
+          <h3 class="font-bold text-white mb-4">Ingresos vs. Gastos (Ene–Dic 2026)</h3>
+          <div id="annualChart" class="grid grid-cols-12 gap-1.5 sm:gap-2 items-end h-44 pt-4"></div>
+          <div class="flex items-center gap-4 mt-3 text-[11px] text-stone-400">
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-emerald-400"></span>Ingresos</span>
+            <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-400"></span>Gastos</span>
+          </div>
+        </div>
+
+        <div class="glass-panel rounded-3xl p-4 sm:p-5 space-y-4">
+          <h3 class="font-bold text-white">Registrar Gasto</h3>
+          <form onsubmit="addExpense(event)" class="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <input id="expDesc" maxlength="60" required placeholder="Concepto (ej. Enlace Starlink)" class="sm:col-span-2 rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-orange-500" />
+            <input id="expAmount" max="1000000" data-max="1000000" required type="number" min="1" step="0.01" placeholder="Monto ($)" class="rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white font-mono focus:outline-none focus:border-orange-500" />
+            <button type="submit" class="rounded-xl btn-glow-orange font-semibold text-sm py-2.5 px-4">Agregar</button>
+          </form>
+          <div id="expensesList" class="divide-y divide-white/5"></div>
+        </div>
+      </section>
+
+      <!-- TAB: TICKETS DE SOPORTE -->
+      <section id="tab-tickets" class="tab-panel hidden glass-panel rounded-3xl p-4 sm:p-5 space-y-3">
+        <h3 class="font-bold text-white">Bandeja de Reportes de Falla</h3>
+        <div id="ticketsList" class="space-y-2.5"></div>
+      </section>
+
+      <!-- TAB: RESPALDO, AVISO Y CONTRASEÑA -->
+      <section id="tab-settings" class="tab-panel hidden grid grid-cols-1 md:grid-cols-2 gap-4">
+        <div class="glass-panel rounded-3xl p-5 space-y-3">
+          <h3 class="font-bold text-white">Aviso Global para Clientes</h3>
+          <textarea id="globalNoticeInput" maxlength="200" rows="3" placeholder="Ej. Mantenimiento programado este domingo de 2:00 a 4:00 AM."
+            class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-orange-500"></textarea>
+          <button onclick="saveGlobalNotice()" class="px-4 py-2 rounded-xl btn-glow-amber text-xs font-semibold">Guardar Aviso</button>
+        </div>
+
+        <div class="glass-panel rounded-3xl p-5 space-y-3">
+          <h3 class="font-bold text-white">Cambiar Contraseña Admin</h3>
+          <input id="newAdminPassInput" minlength="6" maxlength="64" type="password" placeholder="Nueva contraseña (mín. 6 caracteres)"
+            class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-orange-500" />
+          <button onclick="changeAdminPassword()" class="px-4 py-2 rounded-xl btn-glow-orange text-xs font-semibold">Actualizar Contraseña</button>
+        </div>
+
+        <div class="md:col-span-2 glass-panel rounded-3xl p-5 flex flex-wrap items-center gap-3">
+          <button onclick="exportBackupJSON()" class="px-4 py-2.5 rounded-xl btn-glow-emerald text-xs font-semibold flex items-center gap-2">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            Exportar Respaldo JSON
+          </button>
+          <label class="px-4 py-2.5 rounded-xl btn-glow-sky text-xs font-semibold flex items-center gap-2 cursor-pointer">
+            <i data-lucide="upload" class="w-4 h-4"></i>
+            Importar JSON (Máx. 5 MB)
+            <input type="file" accept="application/json" onchange="importBackupJSON(event)" class="hidden" />
+          </label>
+          <button onclick="exportToCSV()" class="px-4 py-2.5 rounded-xl btn-glow-slate text-xs font-semibold flex items-center gap-2">
+            <i data-lucide="table" class="w-4 h-4"></i>
+            Exportar CSV
+          </button>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- =========================================================
+       MODALES
+       ========================================================= -->
+
+  <!-- Modal: Nuevo Cliente -->
+  <div id="addClientModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md glass-panel rounded-3xl p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-white text-lg">Nuevo Cliente</h3>
+        <button onclick="closeModal('addClientModal')" class="p-1.5 rounded-lg btn-glow-slate"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="submitAddClient(event)" class="space-y-3">
+        <input id="addName" maxlength="60" required placeholder="Nombre completo" class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white" />
+        <div class="grid grid-cols-2 gap-3">
+          <input id="addDay" data-max="31" required type="number" min="1" max="31" placeholder="Día de corte" class="rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white font-mono" />
+          <input id="addPrice" max="10000" data-max="10000" required type="number" min="1" placeholder="Tarifa ($)" value="300" class="rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white font-mono" />
+        </div>
+        <input id="addPhone" maxlength="10" data-digits="10" inputmode="numeric" placeholder="WhatsApp (10 dígitos, opcional)" class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white font-mono" />
+        <input id="addNote" maxlength="120" placeholder="Nota o ubicación (opcional)" class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white" />
+        <p class="text-[11px] text-stone-400">Se generará automáticamente un NIP aleatorio de 4 dígitos.</p>
+        <div class="flex justify-end gap-2 pt-2">
+          <button type="button" onclick="closeModal('addClientModal')" class="px-4 py-2 rounded-xl btn-glow-slate text-xs font-semibold">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl btn-glow-orange text-xs font-semibold">Guardar Cliente</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Editar / Eliminar Cliente -->
+  <div id="editClientModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md glass-panel rounded-3xl p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-white text-lg">Editar Suscriptor</h3>
+        <button onclick="closeModal('editClientModal')" class="p-1.5 rounded-lg btn-glow-slate"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="submitEditClient(event)" class="space-y-3">
+        <input type="hidden" id="editId" />
+        <input id="editName" maxlength="60" required placeholder="Nombre completo" class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white" />
+        <div class="grid grid-cols-3 gap-2.5">
+          <input id="editDay" data-max="31" required type="number" min="1" max="31" placeholder="Día" class="rounded-xl bg-stone-950/80 border border-white/10 px-3 py-2.5 text-sm text-white font-mono" />
+          <input id="editPrice" max="10000" data-max="10000" required type="number" min="1" placeholder="$" class="rounded-xl bg-stone-950/80 border border-white/10 px-3 py-2.5 text-sm text-white font-mono" />
+          <input id="editPin" maxlength="6" data-digits="6" inputmode="numeric" required placeholder="NIP" class="rounded-xl bg-stone-950/80 border border-white/10 px-3 py-2.5 text-sm text-white font-mono" />
+        </div>
+        <input id="editPhone" maxlength="10" data-digits="10" inputmode="numeric" placeholder="WhatsApp (10 dígitos)" class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white font-mono" />
+        <input id="editNote" maxlength="120" placeholder="Nota" class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white" />
+
+        <!-- Confirmación de borrado en pantalla (sin confirm()) -->
+        <div id="deleteConfirmBox" class="hidden rounded-2xl p-3 badge-glow-rose space-y-2">
+          <p class="text-xs font-semibold">¿Seguro que deseas eliminar este suscriptor?</p>
+          <div class="flex gap-2">
+            <button type="button" onclick="confirmDeleteClient()" class="px-3 py-1.5 rounded-lg btn-glow-rose text-xs font-bold">Sí, eliminar</button>
+            <button type="button" onclick="toggleDeleteConfirm(false)" class="px-3 py-1.5 rounded-lg btn-glow-slate text-xs font-semibold">No, conservar</button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between pt-2">
+          <button type="button" onclick="toggleDeleteConfirm(true)" class="px-3.5 py-2 rounded-xl btn-glow-rose text-xs font-semibold">Eliminar Suscriptor</button>
+          <div class="flex gap-2">
+            <button type="button" onclick="closeModal('editClientModal')" class="px-3.5 py-2 rounded-xl btn-glow-slate text-xs font-semibold">Cancelar</button>
+            <button type="submit" class="px-4 py-2 rounded-xl btn-glow-orange text-xs font-semibold">Guardar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Recibo / Ticket Digital -->
+  <div id="receiptModal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-sm flex items-center justify-center p-4">
+    <div id="receiptTicketPrint" class="w-full max-w-sm receipt-ticket rounded-3xl p-6 space-y-4">
+      <div class="text-center border-b border-dashed border-white/15 pb-4">
+        <p class="text-lg font-extrabold text-white">NetPulse <span class="text-orange-400">ISP</span></p>
+        <p class="text-[11px] font-mono text-stone-400">Comprobante Digital de Servicio</p>
+      </div>
+      <div id="receiptBody" class="space-y-2.5 text-xs"></div>
+      <div class="no-print flex items-center justify-between gap-2 pt-3 border-t border-dashed border-white/15">
+        <button onclick="window.print()" class="flex-1 py-2.5 rounded-xl btn-glow-emerald text-xs font-semibold flex items-center justify-center gap-1.5">
+          <i data-lucide="printer" class="w-4 h-4"></i>
+          Imprimir / PDF
+        </button>
+        <button onclick="closeModal('receiptModal')" class="px-4 py-2.5 rounded-xl btn-glow-slate text-xs font-semibold">Cerrar</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Pagar Mes (Tarjeta Demo o Transferencia SPEI) -->
+  <div id="payModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md glass-panel rounded-3xl p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-white text-lg">Registrar Pago</h3>
+        <button onclick="closeModal('payModal')" class="p-1.5 rounded-lg btn-glow-slate"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <p id="payModalSummary" class="text-xs text-stone-300"></p>
+      <div class="grid grid-cols-2 gap-2">
+        <button type="button" onclick="setPayMethod('spei')" id="payTabSpei" class="py-2 rounded-xl text-xs font-semibold btn-glow-sky">Transferencia SPEI</button>
+        <button type="button" onclick="setPayMethod('card')" id="payTabCard" class="py-2 rounded-xl text-xs font-semibold btn-glow-slate">Tarjeta (Demo)</button>
+      </div>
+
+      <form onsubmit="submitPayment(event)" class="space-y-3">
+        <div id="paySpeiFields" class="space-y-2.5">
+          <p class="text-[11px] text-stone-400">Ingresa tu clave de rastreo o folio SPEI. Quedará como <span class="text-sky-300 font-semibold">Por verificar</span> hasta que el administrador lo apruebe.</p>
+          <input id="speiFolioInput" maxlength="30" placeholder="Clave de rastreo / folio SPEI" class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white font-mono" />
+        </div>
+        <div id="payCardFields" class="hidden space-y-2.5">
+          <input id="cardNumberInput" maxlength="19" inputmode="numeric" autocomplete="off" placeholder="Número de tarjeta (solo demo)" class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white font-mono" />
+          <div class="grid grid-cols-2 gap-2.5">
+            <input id="cardExpInput" maxlength="5" inputmode="numeric" autocomplete="off" placeholder="MM/AA" class="rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white font-mono" />
+            <input id="cardCvvInput" maxlength="4" data-digits="4" inputmode="numeric" autocomplete="off" type="password" placeholder="CVV" class="rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white font-mono" />
+          </div>
+          <p class="text-[10px] text-stone-400">Nunca se almacena el número completo ni el CVV (solo últimos 4 dígitos).</p>
+        </div>
+        <button type="submit" class="w-full py-2.5 rounded-xl btn-glow-emerald text-xs font-semibold">Enviar Pago</button>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Reportar Falla -->
+  <div id="ticketModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-md glass-panel rounded-3xl p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-white text-lg">Reportar Falla</h3>
+        <button onclick="closeModal('ticketModal')" class="p-1.5 rounded-lg btn-glow-slate"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="submitTicket(event)" class="space-y-3">
+        <select id="ticketReason" class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white">
+          <option value="Sin internet">Sin internet</option>
+          <option value="Internet lento">Internet lento</option>
+          <option value="Antena caída">Antena caída / dañada</option>
+          <option value="Otro">Otro motivo</option>
+        </select>
+        <textarea id="ticketDetail" maxlength="300" rows="3" placeholder="Cuéntanos brevemente qué ocurre..." class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white"></textarea>
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('ticketModal')" class="px-4 py-2 rounded-xl btn-glow-slate text-xs font-semibold">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl btn-glow-rose text-xs font-semibold">Enviar Reporte</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Cambiar NIP del Cliente -->
+  <div id="changePinModal" class="hidden fixed inset-0 z-50 bg-black/75 backdrop-blur-sm flex items-center justify-center p-4">
+    <div class="w-full max-w-sm glass-panel rounded-3xl p-6 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-bold text-white text-lg">Cambiar mi NIP</h3>
+        <button onclick="closeModal('changePinModal')" class="p-1.5 rounded-lg btn-glow-slate"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <form onsubmit="submitChangeClientPin(event)" class="space-y-3">
+        <input id="newClientPinInput" maxlength="6" data-digits="6" type="password" inputmode="numeric" required placeholder="Nuevo NIP (4 a 6 dígitos)" class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-3.5 py-2.5 text-sm text-white font-mono" />
+        <div class="flex justify-end gap-2">
+          <button type="button" onclick="closeModal('changePinModal')" class="px-4 py-2 rounded-xl btn-glow-slate text-xs font-semibold">Cancelar</button>
+          <button type="submit" class="px-4 py-2 rounded-xl btn-glow-emerald text-xs font-semibold">Guardar NIP</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Contenedor de Toasts -->
+  <div id="toastContainer" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+  <script>
+    /* =========================================================
+       CONSTANTES Y ESTADO GLOBAL
+       ========================================================= */
+    const STORAGE_KEY = 'netpulse_isp_ledger_v4';
+    const ADMIN_AUTH_KEY = 'netpulse_admin_auth_v2';
+    const DEFAULT_ADMIN_PASS = 'admin2026';
+
+    const MONTHS = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+    const MONTHS_SHORT = ['Ene','Feb','Mar','Abr','May','Jun','Jul','Ago','Sep','Oct','Nov','Dic'];
+
+    // Lista real de 40 suscriptores
+    const SEED_CLIENTS_RAW = [];
+
+    let state = {
+      clients: [],
+      expenses: [],
+      tickets: [],
+      globalNotice: ''
+    };
+    let currentMonthIndex = new Date().getMonth();
+    const BASE_YEAR = 2026;
+    const nowYear = () => Math.max(BASE_YEAR, new Date().getFullYear());
+    let viewYear = nowYear();
+
+    // Pagos por año: 2026 sigue en c.payments (compatible con tus datos), los demás en c.later
+    function pays(c, y = viewYear) {
+      if (y === BASE_YEAR) return c.payments;
+      c.later = c.later || {};
+      return c.later[y] || (c.later[y] = Array(12).fill(false));
+    }
+    const pKey = (y, m) => y === BASE_YEAR ? String(m) : `${y}-${m}`;
+    const parseKey = k => k.includes('-') ? k.split('-').map(Number) : [BASE_YEAR, Number(k)];
+    const pendingOf = (c, y, m) => c.pendingVerify && c.pendingVerify[pKey(y, m)];
+    let isActive = (c, y, m) => y * 12 + m >= (c.since || BASE_YEAR * 12);
+    // Día de corte 29-31 se ajusta al último día del mes
+    const dueDate = (c, y, m) => new Date(y, m, Math.min(c.day, new Date(y, m + 1, 0).getDate()));
+    const today = () => new Date(new Date().setHours(0, 0, 0, 0));
+    function overdueList(c) {
+      const out = [];
+      for (let y = BASE_YEAR; y <= nowYear(); y++)
+        for (let m = 0; m < 12; m++)
+          if (isActive(c, y, m) && !pays(c, y)[m] && dueDate(c, y, m) < today()) out.push([y, m]);
+      return out;
+    }
+    let quickFilter = 'all';
+    let portalClientId = null;
+    let payContext = { clientId: null, monthIdx: 0, method: 'spei' };
+
+    // Rate limit (5 intentos -> 30s bloqueo)
+    const rateLimits = {
+      admin: { attempts: 0, lockedUntil: 0 },
+      client: { attempts: 0, lockedUntil: 0 }
+    };
+
+    /* =========================================================
+       UTILIDADES Y SEGURIDAD
+       ========================================================= */
+    function escapeHTML(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function fmtMoney(n) {
+      return '$' + Number(n || 0).toLocaleString('es-MX', { maximumFractionDigits: 2 });
+    }
+
+    function randomPin4() {
+      return String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+    }
+
+    async function sha256Hex(text) {
+      const data = new TextEncoder().encode(text);
+      const hashBuffer = await crypto.subtle.digest('SHA-256', data);
+      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, '0')).join('');
+    }
+
+    async function hashPinWithSalt(pass, saltHex) {
+      const salt = saltHex || Array.from(crypto.getRandomValues(new Uint8Array(12))).map(b => b.toString(16).padStart(2, '0')).join('');
+      const hash = await sha256Hex(`${salt}:${pass}`);
+      return { salt, hash };
+    }
+
+    async function ensureAdminAuth() {
+      if (!localStorage.getItem(ADMIN_AUTH_KEY)) {
+        const record = await hashPinWithSalt(DEFAULT_ADMIN_PASS);
+        localStorage.setItem(ADMIN_AUTH_KEY, JSON.stringify(record));
+      }
+    }
+
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const color = type === 'success' ? 'badge-glow-emerald' : type === 'error' ? 'badge-glow-rose' : type === 'warn' ? 'badge-glow-amber' : 'badge-glow-slate';
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto rounded-2xl px-4 py-3 text-xs font-medium overflow-hidden relative ${color}`;
+      el.innerHTML = `<div class="relative z-10">${escapeHTML(msg)}</div><div class="toast-progress absolute bottom-0 left-0 right-0 h-0.5 bg-white/50"></div>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3300);
+    }
+
+    function loadState() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && Array.isArray(parsed.clients)) {
+            state = {
+              clients: parsed.clients,
+              expenses: Array.isArray(parsed.expenses) ? parsed.expenses : [],
+              tickets: Array.isArray(parsed.tickets) ? parsed.tickets : [],
+              globalNotice: typeof parsed.globalNotice === 'string' ? parsed.globalNotice : ''
+            };
+            return;
+          }
+        }
+      } catch (e) {
+        console.error('Error cargando estado:', e);
+      }
+      state = {
+        clients: SEED_CLIENTS_RAW.map(c => ({ ...c, payments: [...c.payments], pendingVerify: {} })),
+        expenses: [],
+        tickets: [],
+        globalNotice: ''
+      };
+      saveState();
+    }
+
+    // Se ejecuta una sola vez: devuelve los pagos a como están en la lista original
+    function restaurarPagosDeLista() {
+      const flag = 'netpulse_restaurado_2026_12_21';
+      try {
+        if (localStorage.getItem(flag)) return;
+        localStorage.setItem('netpulse_antes_de_limpiar', JSON.stringify(state));
+        state.clients.forEach(c => {
+          const base = SEED_CLIENTS_RAW.find(x => x.id === c.id && x.name === c.name);
+          if (!base) return;
+          c.payments = [...base.payments];
+          c.pendingVerify = {};
+          delete c.paidAt;
+          delete c.later;
+        });
+        saveState();
+        localStorage.setItem(flag, '1');
+      } catch (e) {
+        console.error('No se pudieron restaurar los pagos:', e);
+      }
+    }
+
+    function saveState() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      } catch (e) {
+        showToast('No se pudo guardar localmente', 'error');
+      }
+    }
+
+    function closeModal(id) {
+      document.getElementById(id).classList.add('hidden');
+    }
+
+    /* =========================================================
+       NAVEGACIÓN DE VISTAS
+       ========================================================= */
+    function hideAllViews() {
+      ['roleGateView', 'pinLockOverlay', 'clientLoginView', 'portalView', 'adminView'].forEach(id => {
+        document.getElementById(id).classList.add('hidden');
+      });
+    }
+
+    function showRoleGate() {
+      hideAllViews();
+      document.getElementById('roleGateView').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function openAdminLogin() {
+      hideAllViews();
+      document.getElementById('pinLockOverlay').classList.remove('hidden');
+      document.getElementById('adminLoginError').classList.add('hidden');
+      document.getElementById('adminPasswordInput').value = '';
+      lucide.createIcons();
+    }
+
+    function openClientLogin() {
+      hideAllViews();
+      document.getElementById('clientLoginView').classList.remove('hidden');
+      document.getElementById('clientLoginError').classList.add('hidden');
+      document.getElementById('clientIdInput').value = '';
+      document.getElementById('clientPinInput').value = '';
+      portalClientId = null;
+      lucide.createIcons();
+    }
+
+    function lockApp() {
+      showRoleGate();
+      showToast('Sesión bloqueada', 'info');
+    }
+
+    /* =========================================================
+       AUTENTICACIÓN ADMIN Y CLIENTE
+       ========================================================= */
+    async function handleAdminLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('adminLoginError');
+      const now = Date.now();
+      if (now < rateLimits.admin.lockedUntil) {
+        const secs = Math.ceil((rateLimits.admin.lockedUntil - now) / 1000);
+        errEl.textContent = `Demasiados intentos. Espera ${secs}s.`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const pass = document.getElementById('adminPasswordInput').value;
+      await ensureAdminAuth();
+      const stored = JSON.parse(localStorage.getItem(ADMIN_AUTH_KEY));
+      const attempt = await hashPinWithSalt(pass, stored.salt);
+
+      if (attempt.hash === stored.hash) {
+        rateLimits.admin.attempts = 0;
+        hideAllViews();
+        document.getElementById('adminView').classList.remove('hidden');
+        document.getElementById('globalNoticeInput').value = state.globalNotice || '';
+        renderAll();
+        showToast('Bienvenido, Administrador', 'success');
+      } else {
+        rateLimits.admin.attempts++;
+        if (rateLimits.admin.attempts >= 5) {
+          rateLimits.admin.lockedUntil = Date.now() + 30000;
+          rateLimits.admin.attempts = 0;
+          errEl.textContent = '5 intentos fallidos. Bloqueado por 30 segundos.';
+        } else {
+          errEl.textContent = `Contraseña incorrecta (${rateLimits.admin.attempts}/5).`;
+        }
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function handleClientLogin(e) {
+      e.preventDefault();
+      const errEl = document.getElementById('clientLoginError');
+      const now = Date.now();
+      if (now < rateLimits.client.lockedUntil) {
+        const secs = Math.ceil((rateLimits.client.lockedUntil - now) / 1000);
+        errEl.textContent = `Demasiados intentos. Espera ${secs}s.`;
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      const id = document.getElementById('clientIdInput').value.trim().toUpperCase();
+      const pin = document.getElementById('clientPinInput').value.trim();
+      const client = state.clients.find(c => c.id.toUpperCase() === id && String(c.pin) === pin);
+
+      if (client) {
+        rateLimits.client.attempts = 0;
+        portalClientId = client.id;
+        hideAllViews();
+        document.getElementById('portalView').classList.remove('hidden');
+        renderPortalClient();
+        showToast(`Hola, ${client.name}`, 'success');
+      } else {
+        rateLimits.client.attempts++;
+        if (rateLimits.client.attempts >= 5) {
+          rateLimits.client.lockedUntil = Date.now() + 30000;
+          rateLimits.client.attempts = 0;
+          errEl.textContent = '5 intentos fallidos. Bloqueado por 30 segundos.';
+        } else {
+          errEl.textContent = `ID o NIP incorrectos (${rateLimits.client.attempts}/5).`;
+        }
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    /* =========================================================
+       PORTAL DEL CLIENTE
+       ========================================================= */
+    function renderPortalClient() {
+      const c = state.clients.find(x => x.id === portalClientId);
+      if (!c) return showRoleGate();
+
+      const now = new Date();
+      const curM = now.getMonth();
+      const curD = now.getDate();
+      const year = nowYear();
+      const isPaidCurrent = !!pays(c, year)[curM];
+      const cutDay = dueDate(c, year, curM).getDate();
+
+      document.getElementById('portalClientId').textContent = c.id;
+      document.getElementById('portalClientName').textContent = c.name;
+      document.getElementById('portalClientPrice').textContent = fmtMoney(c.price);
+      document.getElementById('portalClientDay').textContent = `Día ${c.day}`;
+
+      const paidCount = pays(c, year).filter(Boolean).length;
+      document.getElementById('portalPaidCount').previousElementSibling.textContent = `Año ${year}`;
+      document.getElementById('portalMonthsGrid').previousElementSibling.querySelector('h3').textContent = `Historial ${year}`;
+      document.getElementById('portalPaidCount').textContent = `${paidCount}/12`;
+      document.getElementById('portalYearProgress').style.width = `${Math.round((paidCount / 12) * 100)}%`;
+
+      // Aviso global
+      const noticeBanner = document.getElementById('portalNoticeBanner');
+      if (state.globalNotice) {
+        document.getElementById('portalNoticeText').textContent = state.globalNotice;
+        noticeBanner.classList.remove('hidden');
+      } else {
+        noticeBanner.classList.add('hidden');
+      }
+
+      // Nota
+      const noteEl = document.getElementById('portalClientNote');
+      if (c.note) {
+        noteEl.textContent = `Nota: ${c.note}`;
+        noteEl.classList.remove('hidden');
+      } else {
+        noteEl.classList.add('hidden');
+      }
+
+      // Badge y countdown inteligente
+      const badge = document.getElementById('portalStatusBadge');
+      const countdown = document.getElementById('portalDueCountdown');
+      if (isPaidCurrent) {
+        badge.textContent = 'Al corriente';
+        badge.className = 'px-3 py-1 rounded-full text-xs font-semibold badge-glow-emerald';
+        countdown.textContent = `¡Gracias! Tu mensualidad de ${MONTHS[curM]} está pagada.`;
+        countdown.className = 'text-xs font-medium text-emerald-300 mt-1';
+      } else if (pendingOf(c, year, curM)) {
+        badge.textContent = 'En revisión';
+        badge.className = 'px-3 py-1 rounded-full text-xs font-semibold badge-glow-sky';
+        countdown.textContent = 'Recibimos tu comprobante. Falta que se apruebe.';
+        countdown.className = 'text-xs font-medium text-sky-300 mt-1';
+      } else if (curD === cutDay) {
+        badge.textContent = 'Hoy vence';
+        badge.className = 'px-3 py-1 rounded-full text-xs font-semibold badge-glow-amber';
+        countdown.textContent = '¡Hoy es tu día de pago!';
+        countdown.className = 'text-xs font-medium text-amber-300 mt-1';
+      } else if (curD < cutDay) {
+        badge.textContent = 'Pendiente';
+        badge.className = 'px-3 py-1 rounded-full text-xs font-semibold badge-glow-amber';
+        countdown.textContent = `Faltan ${cutDay - curD} días para tu corte.`;
+        countdown.className = 'text-xs font-medium text-amber-300/90 mt-1';
+      } else {
+        badge.textContent = 'Atrasado';
+        badge.className = 'px-3 py-1 rounded-full text-xs font-semibold badge-glow-rose';
+        countdown.textContent = `Pago atrasado por ${curD - cutDay} días.`;
+        countdown.className = 'text-xs font-medium text-rose-300 mt-1';
+      }
+
+      // Apartado de Meses Atrasados (SOLO visible si realmente está atrasado)
+      const overdueMonths = overdueList(c).filter(([y, m]) => !pendingOf(c, y, m));
+      const overdueSection = document.getElementById('portalOverdueSection');
+      if (overdueMonths.length > 0) {
+        overdueSection.classList.remove('hidden');
+        document.getElementById('portalOverdueTotal').textContent = fmtMoney(overdueMonths.length * c.price);
+        document.getElementById('portalOverdueList').innerHTML = overdueMonths.map(([y, m]) => `
+          <button onclick="openPayModal('${escapeHTML(c.id)}', ${m}, ${y})" class="px-3 py-1.5 rounded-xl btn-glow-rose text-xs font-semibold">
+            ${MONTHS[m]} ${y} (${fmtMoney(c.price)})
+          </button>
+        `).join('');
+      } else {
+        overdueSection.classList.add('hidden');
+      }
+
+      // Grid de meses
+      const grid = document.getElementById('portalMonthsGrid');
+      grid.innerHTML = MONTHS_SHORT.map((name, idx) => {
+        const p = !!pays(c, year)[idx];
+        const pv = pendingOf(c, year, idx);
+        const cls = pv ? 'badge-glow-sky' : p ? 'badge-glow-emerald' : 'badge-glow-slate';
+        const label = pv ? 'En revisión' : p ? 'Pagado' : isActive(c, year, idx) ? 'Pendiente' : 'Sin registro';
+        return `
+          <button onclick="openReceiptForPortal(${idx})" class="rounded-2xl p-3 text-left transition hover:brightness-110 cursor-pointer ${cls}">
+            <p class="font-bold text-xs">${name}</p>
+            <p class="text-[10px] opacity-85 mt-0.5">${label}</p>
+          </button>
+        `;
+      }).join('');
+
+      lucide.createIcons();
+    }
+
+    function portalTestConnection() {
+      const txt = document.getElementById('portalNetText');
+      txt.textContent = 'Midiendo...';
+      setTimeout(() => {
+        const ms = 14 + Math.floor(Math.random() * 18);
+        txt.textContent = `${ms} ms`;
+        showToast(`Conexión óptima (${ms} ms)`, 'success');
+      }, 650);
+    }
+
+    function openReceiptForPortal(monthIdx) {
+      openReceiptModal(portalClientId, monthIdx, nowYear());
+    }
+
+    function openChangeClientPinModal() {
+      document.getElementById('newClientPinInput').value = '';
+      document.getElementById('changePinModal').classList.remove('hidden');
+    }
+
+    function submitChangeClientPin(e) {
+      e.preventDefault();
+      const pin = document.getElementById('newClientPinInput').value.trim();
+      if (!/^\d{4,6}$/.test(pin)) {
+        showToast('Usa entre 4 y 6 dígitos', 'warn');
+        return;
+      }
+      const c = state.clients.find(x => x.id === portalClientId);
+      if (c) {
+        c.pin = pin;
+        saveState();
+        closeModal('changePinModal');
+        showToast('NIP actualizado correctamente', 'success');
+      }
+    }
+
+    /* =========================================================
+       PANEL ADMINISTRADOR: RENDER Y ACCIONES
+       ========================================================= */
+    function initMonthSelect() {
+      const sel = document.getElementById('monthSelect');
+      let html = '';
+      for (let y = BASE_YEAR; y <= nowYear() + 1; y++)
+        html += MONTHS.map((m, i) => `<option value="${y}-${i}" ${y === viewYear && i === currentMonthIndex ? 'selected' : ''}>${m} ${y}</option>`).join('');
+      sel.innerHTML = html;
+    }
+
+    function changeMonth(val) {
+      [viewYear, currentMonthIndex] = val.split('-').map(Number);
+      renderAll();
+    }
+
+    function switchTab(tab) {
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.add('hidden'));
+      document.getElementById(`tab-${tab}`).classList.remove('hidden');
+      document.querySelectorAll('.tab-btn').forEach(b => {
+        const active = b.dataset.tab === tab;
+        b.className = `tab-btn px-4 py-2 rounded-xl text-xs font-semibold ${active ? 'btn-glow-orange' : 'btn-glow-slate'}`;
+      });
+      lucide.createIcons();
+    }
+
+    function setQuickFilter(flt) {
+      quickFilter = flt;
+      switchTab('directory');
+      renderDirectory();
+    }
+
+    function getOverdueCountForClient(c) {
+      return overdueList(c).length;
+    }
+
+    function renderKPIs() {
+      let collected = 0, paidCount = 0, pending = 0, pendingCount = 0;
+      let multiDebt = 0, multiCount = 0;
+
+      state.clients.forEach(c => {
+        if (pays(c)[currentMonthIndex]) {
+          collected += Number(c.price);
+          paidCount++;
+        } else if (isActive(c, viewYear, currentMonthIndex)) {
+          pending += Number(c.price);
+          pendingCount++;
+        }
+        const ov = getOverdueCountForClient(c);
+        if (ov >= 2) {
+          multiDebt += ov * Number(c.price);
+          multiCount++;
+        }
+      });
+
+      const expenses = state.expenses.filter(x => x.month === currentMonthIndex && (x.year || BASE_YEAR) === viewYear).reduce((s, x) => s + Number(x.amount), 0);
+      document.getElementById('kpiCollected').textContent = fmtMoney(collected);
+      document.getElementById('kpiCollectedSub').textContent = `${paidCount} pagados`;
+      document.getElementById('kpiPending').textContent = fmtMoney(pending);
+      document.getElementById('kpiPendingSub').textContent = `${pendingCount} pendientes`;
+      document.getElementById('kpiExpenses').textContent = fmtMoney(expenses);
+      document.getElementById('kpiNet').textContent = `Neto: ${fmtMoney(collected - expenses)}`;
+      document.getElementById('kpiMultiDebt').textContent = fmtMoney(multiDebt);
+      document.getElementById('kpiMultiDebtCount').textContent = `${multiCount} clientes`;
+
+      const openTickets = state.tickets.filter(t => !t.resolved).length;
+      const tb = document.getElementById('openTicketsBadge');
+      if (openTickets > 0) {
+        tb.textContent = openTickets;
+        tb.classList.remove('hidden');
+      } else {
+        tb.classList.add('hidden');
+      }
+    }
+
+    function renderDirectory() {
+      const q = (document.getElementById('searchInput').value || '').trim().toLowerCase();
+      const list = state.clients.filter(c => {
+        const matchQ = !q || c.name.toLowerCase().includes(q) || c.id.toLowerCase().includes(q) || (c.note || '').toLowerCase().includes(q);
+        if (!matchQ) return false;
+        const paid = !!pays(c)[currentMonthIndex];
+        if (quickFilter === 'due') return !paid && isActive(c, viewYear, currentMonthIndex) && dueDate(c, viewYear, currentMonthIndex) <= today();
+        if (quickFilter === 'verify') return Object.keys(c.pendingVerify || {}).length > 0;
+        if (quickFilter === 'multi') return getOverdueCountForClient(c) >= 2;
+        return true;
+      });
+
+      const body = document.getElementById('directoryTableBody');
+      if (list.length === 0) {
+        body.innerHTML = `<tr><td colspan="5" class="py-8 text-center text-stone-400">No hay clientes que coincidan con el filtro.</td></tr>`;
+        return;
+      }
+
+      body.innerHTML = list.map(c => {
+        const paid = !!pays(c)[currentMonthIndex];
+        const isPendingVerify = !!pendingOf(c, viewYear, currentMonthIndex);
+        const review = Object.entries(c.pendingVerify || {}).map(([k, v]) => {
+          const [y, m] = parseKey(k);
+          return `<div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-sky-200">${MONTHS_SHORT[m]} ${y}, folio ${escapeHTML(v.folio)}
+            <button onclick="approvePendingVerify('${escapeHTML(c.id)}', ${m}, ${y})" class="px-2 py-1 rounded-lg btn-glow-sky font-semibold">Aprobar</button>
+            <button onclick="rejectPending('${escapeHTML(c.id)}', ${m}, ${y})" class="px-2 py-1 rounded-lg btn-glow-rose font-semibold">Rechazar</button></div>`;
+        }).join('');
+        const waText = encodeURIComponent(paid
+          ? `Hola ${c.name}, confirmamos tu pago de ${MONTHS[currentMonthIndex]} por ${fmtMoney(c.price)}. ¡Gracias por confiar en NetPulse ISP!`
+          : `Hola ${c.name}, te recordamos tu mensualidad de ${MONTHS[currentMonthIndex]} por ${fmtMoney(c.price)} (corte día ${c.day}). Tu ID es ${c.id}.`);
+        const tel = String(c.phone || '').replace(/\D/g, '').slice(-10);
+        const waUrl = `https://wa.me/${tel.length === 10 ? '52' + tel : ''}?text=${waText}`;
+
+        return `
+          <tr class="hover:bg-white/[0.03] transition">
+            <td class="py-3 px-4">
+              <div class="font-bold text-white">${escapeHTML(c.name)}</div>
+              <div class="text-[11px] font-mono text-orange-400">${escapeHTML(c.id)} <span class="text-stone-500">· NIP ${escapeHTML(c.pin)}</span></div>
+            </td>
+            <td class="py-3 px-4 font-mono text-stone-300">Día ${c.day}</td>
+            <td class="py-3 px-4 font-mono text-white">${fmtMoney(c.price)}</td>
+            <td class="py-3 px-4">
+              <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold ${isPendingVerify ? 'badge-glow-sky' : paid ? 'badge-glow-emerald' : 'badge-glow-amber'}">
+                ${isPendingVerify ? 'Por verificar' : paid ? 'Pagado' : 'Pendiente'}
+              </span>${review}
+            </td>
+            <td class="py-3 px-4">
+              <div class="flex items-center justify-end gap-1.5">
+                <button onclick="togglePayment('${escapeHTML(c.id)}', ${currentMonthIndex})" class="px-2.5 py-1.5 rounded-lg ${paid ? 'btn-glow-amber' : 'btn-glow-emerald'} text-[11px] font-semibold">
+                  ${paid ? 'Desmarcar' : 'Cobrar'}
+                </button>
+                <button onclick="openReceiptModal('${escapeHTML(c.id)}', ${currentMonthIndex})" class="px-2.5 py-1.5 rounded-lg btn-glow-orange text-[11px] font-semibold">Ticket</button>
+                <a href="${waUrl}" target="_blank" rel="noopener noreferrer" class="px-2.5 py-1.5 rounded-lg btn-glow-emerald text-[11px] font-semibold">WA</a>
+                <button onclick="openEditClientModal('${escapeHTML(c.id)}')" class="px-2.5 py-1.5 rounded-lg btn-glow-slate text-[11px] font-semibold">Editar</button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+      lucide.createIcons();
+    }
+
+    function stamp(c, y, m, on) {
+      c.paidAt = c.paidAt || {};
+      if (on) c.paidAt[pKey(y, m)] = new Date().toISOString(); else delete c.paidAt[pKey(y, m)];
+    }
+
+    function togglePayment(id, mIdx) {
+      const c = state.clients.find(x => x.id === id);
+      if (!c) return;
+      const p = pays(c);
+      p[mIdx] = !p[mIdx];
+      stamp(c, viewYear, mIdx, p[mIdx]);
+      if (p[mIdx] && c.pendingVerify) delete c.pendingVerify[pKey(viewYear, mIdx)];
+      saveState();
+      renderAll();
+      showToast(`${c.name}, ${MONTHS[mIdx]} ${viewYear}: ${p[mIdx] ? 'Pagado' : 'Pendiente'}`, p[mIdx] ? 'success' : 'warn');
+    }
+
+    function approvePendingVerify(id, m, y) {
+      const c = state.clients.find(x => x.id === id);
+      if (!c) return;
+      pays(c, y)[m] = true;
+      stamp(c, y, m, true);
+      delete c.pendingVerify[pKey(y, m)];
+      saveState();
+      renderAll();
+      showToast(`Pago aprobado para ${c.name}`, 'success');
+    }
+
+    function rejectPending(id, m, y) {
+      const c = state.clients.find(x => x.id === id);
+      if (!c) return;
+      delete c.pendingVerify[pKey(y, m)];
+      saveState();
+      renderAll();
+      showToast(`Comprobante rechazado de ${c.name}`, 'warn');
+    }
+
+    function renderCalendar() {
+      document.getElementById('calendarMonthLabel').textContent = `${MONTHS[currentMonthIndex]} ${viewYear}`;
+      const grid = document.getElementById('calendarGrid');
+      const days = Array.from({ length: 31 }, (_, i) => i + 1);
+      grid.innerHTML = days.map(d => {
+        const group = state.clients.filter(c => Number(c.day) === d);
+        const unpaid = group.filter(c => !pays(c)[currentMonthIndex]).length;
+        return `
+          <div class="rounded-2xl p-2.5 border border-white/10 bg-stone-950/55 min-h-[82px]">
+            <div class="flex items-center justify-between mb-1.5">
+              <span class="font-mono text-xs font-bold text-white">${d}</span>
+              ${group.length ? `<span class="text-[10px] px-1.5 py-0.5 rounded-full ${unpaid ? 'badge-glow-amber' : 'badge-glow-emerald'}">${group.length}</span>` : ''}
+            </div>
+            <div class="space-y-1">
+              ${group.slice(0, 3).map(c => `<div class="text-[10px] truncate ${pays(c)[currentMonthIndex] ? 'text-emerald-300' : 'text-amber-300'}">${escapeHTML(c.name.split(' ')[0])}</div>`).join('')}
+              ${group.length > 3 ? `<div class="text-[9px] text-stone-400">+${group.length - 3} más</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderAnnualSheet() {
+      document.querySelector('#tab-annual h3').textContent = `Matriz Anual ${viewYear}`;
+      document.getElementById('annualHead').innerHTML = `
+        <tr>
+          <th class="py-2.5 px-3 sticky left-0 bg-stone-950">Cliente</th>
+          ${MONTHS_SHORT.map(m => `<th class="py-2.5 px-2 text-center">${m}</th>`).join('')}
+        </tr>
+      `;
+      document.getElementById('annualBody').innerHTML = state.clients.map(c => `
+        <tr class="hover:bg-white/[0.02]">
+          <td class="py-2 px-3 font-medium text-white sticky left-0 bg-[#120f0d] whitespace-nowrap">${escapeHTML(c.name)}</td>
+          ${pays(c).map((p, i) => `
+            <td class="py-2 px-1.5 text-center">
+              <button onclick="togglePayment('${escapeHTML(c.id)}', ${i})" class="w-7 h-7 rounded-lg text-[10px] font-bold transition cursor-pointer ${p ? 'badge-glow-emerald' : 'badge-glow-slate'}">
+                ${p ? '✓' : '·'}
+              </button>
+            </td>
+          `).join('')}
+        </tr>
+      `).join('');
+    }
+
+    function renderExpenses() {
+      const monthExp = state.expenses.filter(x => x.month === currentMonthIndex && (x.year || BASE_YEAR) === viewYear);
+      document.querySelector('#tab-expenses h3').textContent = `Ingresos vs. Gastos (${viewYear})`;
+      const list = document.getElementById('expensesList');
+      list.innerHTML = monthExp.length ? monthExp.map(x => `
+        <div class="py-3 flex items-center justify-between gap-3">
+          <div>
+            <p class="text-sm font-medium text-white">${escapeHTML(x.desc)}</p>
+            <p class="text-[11px] text-stone-400 font-mono">${MONTHS[x.month]}</p>
+          </div>
+          <div class="flex items-center gap-3">
+            <span class="font-mono font-bold text-rose-300 text-sm">${fmtMoney(x.amount)}</span>
+            <button onclick="deleteExpense('${escapeHTML(x.id)}')" class="px-2.5 py-1 rounded-lg btn-glow-rose text-[11px] font-semibold">Borrar</button>
+          </div>
+        </div>
+      `).join('') : `<p class="py-4 text-xs text-stone-400">Sin gastos registrados en ${MONTHS[currentMonthIndex]}.</p>`;
+
+      // Gráfica Ingresos vs Gastos
+      const incByM = MONTHS.map((_, m) => state.clients.reduce((s, c) => s + (pays(c)[m] ? Number(c.price) : 0), 0));
+      const expByM = MONTHS.map((_, m) => state.expenses.filter(x => x.month === m && (x.year || BASE_YEAR) === viewYear).reduce((s, x) => s + Number(x.amount), 0));
+      const maxVal = Math.max(1000, ...incByM, ...expByM);
+
+      document.getElementById('annualChart').innerHTML = MONTHS_SHORT.map((m, i) => {
+        const ih = Math.round((incByM[i] / maxVal) * 100);
+        const eh = Math.round((expByM[i] / maxVal) * 100);
+        return `
+          <div class="flex flex-col items-center h-full justify-end gap-1">
+            <div class="w-full flex items-end justify-center gap-0.5 h-32">
+              <div title="Ingresos ${m}: ${fmtMoney(incByM[i])}" class="w-2 sm:w-3 rounded-t bg-emerald-400/90 transition-all" style="height:${Math.max(4, ih)}%"></div>
+              <div title="Gastos ${m}: ${fmtMoney(expByM[i])}" class="w-2 sm:w-3 rounded-t bg-rose-400/90 transition-all" style="height:${Math.max(2, eh)}%"></div>
+            </div>
+            <span class="text-[10px] font-mono text-stone-400">${m}</span>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function addExpense(e) {
+      e.preventDefault();
+      const desc = document.getElementById('expDesc').value.trim();
+      const amount = parseFloat(document.getElementById('expAmount').value);
+      if (!desc || !(amount > 0)) return;
+      state.expenses.push({ id: 'EX-' + Date.now(), desc, amount, month: currentMonthIndex, year: viewYear });
+      saveState();
+      e.target.reset();
+      renderAll();
+      showToast('Gasto registrado', 'success');
+    }
+
+    function deleteExpense(id) {
+      state.expenses = state.expenses.filter(x => x.id !== id);
+      saveState();
+      renderAll();
+      showToast('Gasto eliminado', 'info');
+    }
+
+    function renderTickets() {
+      const el = document.getElementById('ticketsList');
+      if (!state.tickets.length) {
+        el.innerHTML = `<p class="text-xs text-stone-400">No hay reportes de falla registrados.</p>`;
+        return;
+      }
+      el.innerHTML = state.tickets.slice().reverse().map(t => `
+        <div class="rounded-2xl p-4 bg-stone-950/60 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <span class="font-mono text-xs text-orange-400">${escapeHTML(t.clientId)}</span>
+              <span class="text-sm font-bold text-white">${escapeHTML(t.clientName)}</span>
+              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${t.resolved ? 'badge-glow-emerald' : 'badge-glow-amber'}">${t.resolved ? 'Resuelto' : 'Abierto'}</span>
+            </div>
+            <p class="text-xs text-rose-300 mt-1 font-semibold">${escapeHTML(t.reason)}</p>
+            <p class="text-xs text-stone-300 mt-0.5">${escapeHTML(t.detail || 'Sin detalle adicional')}</p>
+          </div>
+          <button onclick="toggleTicketResolved('${escapeHTML(t.id)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${t.resolved ? 'btn-glow-slate' : 'btn-glow-emerald'}">
+            ${t.resolved ? 'Reabrir' : 'Marcar resuelto'}
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function toggleTicketResolved(id) {
+      const t = state.tickets.find(x => x.id === id);
+      if (t) {
+        t.resolved = !t.resolved;
+        saveState();
+        renderAll();
+      }
+    }
+
+    /* =========================================================
+       MODALES: CLIENTES, RECIBO, PAGO, TICKET
+       ========================================================= */
+    function openAddClientModal() {
+      document.getElementById('addClientModal').classList.remove('hidden');
+    }
+
+    function submitAddClient(e) {
+      e.preventDefault();
+      const nextNum = state.clients.reduce((m, c) => Math.max(m, parseInt(c.id.replace(/\D/g, ''), 10) || 0), 0) + 1;
+      const newClient = {
+        id: 'CL-' + String(nextNum).padStart(3, '0'),
+        name: document.getElementById('addName').value.trim(),
+        day: Math.min(31, Math.max(1, parseInt(document.getElementById('addDay').value, 10) || 1)),
+        price: parseFloat(document.getElementById('addPrice').value) || 300,
+        pin: randomPin4(),
+        phone: document.getElementById('addPhone').value.trim(),
+        note: document.getElementById('addNote').value.trim(),
+        payments: Array(12).fill(false),
+        since: nowYear() * 12 + new Date().getMonth(),
+        pendingVerify: {}
+      };
+      state.clients.push(newClient);
+      saveState();
+      e.target.reset();
+      closeModal('addClientModal');
+      renderAll();
+      showToast(`Cliente ${newClient.id} creado (NIP: ${newClient.pin})`, 'success');
+    }
+
+    function openEditClientModal(id) {
+      const c = state.clients.find(x => x.id === id);
+      if (!c) return;
+      document.getElementById('editId').value = c.id;
+      document.getElementById('editName').value = c.name;
+      document.getElementById('editDay').value = c.day;
+      document.getElementById('editPrice').value = c.price;
+      document.getElementById('editPin').value = c.pin;
+      document.getElementById('editPhone').value = c.phone || '';
+      document.getElementById('editNote').value = c.note || '';
+      toggleDeleteConfirm(false);
+      document.getElementById('editClientModal').classList.remove('hidden');
+    }
+
+    function toggleDeleteConfirm(show) {
+      document.getElementById('deleteConfirmBox').classList.toggle('hidden', !show);
+    }
+
+    function submitEditClient(e) {
+      e.preventDefault();
+      const id = document.getElementById('editId').value;
+      const c = state.clients.find(x => x.id === id);
+      if (!c) return;
+      c.name = document.getElementById('editName').value.trim();
+      c.day = Math.min(31, Math.max(1, parseInt(document.getElementById('editDay').value, 10) || 1));
+      c.price = parseFloat(document.getElementById('editPrice').value) || 300;
+      const newPin = document.getElementById('editPin').value.trim();
+      if (!/^\d{6}$/.test(newPin)) return showToast('El NIP debe tener 6 dígitos', 'warn');
+      c.pin = newPin;
+      c.phone = document.getElementById('editPhone').value.trim();
+      c.note = document.getElementById('editNote').value.trim();
+      saveState();
+      closeModal('editClientModal');
+      renderAll();
+      showToast('Suscriptor actualizado', 'success');
+    }
+
+    function confirmDeleteClient() {
+      const id = document.getElementById('editId').value;
+      state.clients = state.clients.filter(x => x.id !== id);
+      saveState();
+      closeModal('editClientModal');
+      renderAll();
+      showToast('Suscriptor eliminado', 'warn');
+    }
+
+    function openReceiptModal(clientId, mIdx, y = viewYear) {
+      const c = state.clients.find(x => x.id === clientId);
+      if (!c) return;
+      const p = !!pays(c, y)[mIdx];
+      document.getElementById('receiptBody').innerHTML = `
+        <div class="flex justify-between"><span class="text-stone-400">Cliente:</span><span class="font-bold text-white">${escapeHTML(c.name)}</span></div>
+        <div class="flex justify-between"><span class="text-stone-400">ID:</span><span class="font-mono text-orange-400">${escapeHTML(c.id)}</span></div>
+        <div class="flex justify-between"><span class="text-stone-400">Periodo:</span><span class="font-semibold text-white">${MONTHS[mIdx]} ${y}</span></div>
+        <div class="flex justify-between"><span class="text-stone-400">Día de corte:</span><span class="font-mono text-white">Día ${c.day}</span></div>
+        <div class="flex justify-between items-center pt-2 border-t border-white/10">
+          <span class="text-stone-400">Total:</span>
+          <span class="font-mono text-lg font-extrabold text-white">${fmtMoney(c.price)}</span>
+        </div>
+        <div class="text-center pt-2">
+          <span class="px-2.5 py-1 rounded-full text-[11px] font-bold ${p ? 'badge-glow-emerald' : 'badge-glow-amber'}">
+            ${p ? 'PAGADO' : 'PENDIENTE'}
+          </span>
+        </div>
+      `;
+      document.getElementById('receiptModal').classList.remove('hidden');
+      lucide.createIcons();
+    }
+
+    function openPayModal(clientId, mIdx, y = nowYear()) {
+      const c = state.clients.find(x => x.id === clientId);
+      if (!c) return;
+      if (pays(c, y)[mIdx]) return showToast('Ese mes ya está pagado', 'info');
+      if (pendingOf(c, y, mIdx)) return showToast('Ese pago ya está en revisión', 'info');
+      payContext = { clientId, monthIdx: mIdx, year: y, method: 'spei' };
+      ['speiFolioInput', 'cardNumberInput', 'cardExpInput', 'cardCvvInput'].forEach(i => document.getElementById(i).value = '');
+      document.getElementById('payModalSummary').textContent = `${c.name}, ${MONTHS[mIdx]} ${y}, ${fmtMoney(c.price)}`;
+      setPayMethod('spei');
+      document.getElementById('payModal').classList.remove('hidden');
+    }
+
+    function setPayMethod(method) {
+      payContext.method = method;
+      const isSpei = method === 'spei';
+      document.getElementById('paySpeiFields').classList.toggle('hidden', !isSpei);
+      document.getElementById('payCardFields').classList.toggle('hidden', isSpei);
+      document.getElementById('payTabSpei').className = `py-2 rounded-xl text-xs font-semibold ${isSpei ? 'btn-glow-sky' : 'btn-glow-slate'}`;
+      document.getElementById('payTabCard').className = `py-2 rounded-xl text-xs font-semibold ${!isSpei ? 'btn-glow-emerald' : 'btn-glow-slate'}`;
+    }
+
+    function submitPayment(e) {
+      e.preventDefault();
+      const c = state.clients.find(x => x.id === payContext.clientId);
+      if (!c) return;
+      let folio;
+      if (payContext.method === 'spei') {
+        folio = document.getElementById('speiFolioInput').value.trim();
+        if (!folio) return showToast('Escribe tu folio SPEI', 'warn');
+      } else {
+        const num = document.getElementById('cardNumberInput').value.replace(/\D/g, '');
+        if (num.length < 12) return showToast('Tarjeta demo inválida', 'warn');
+        folio = `tarjeta demo •••• ${num.slice(-4)}`;
+      }
+      c.pendingVerify = c.pendingVerify || {};
+      c.pendingVerify[pKey(payContext.year, payContext.monthIdx)] = { folio, date: new Date().toISOString() };
+      saveState();
+      closeModal('payModal');
+      renderPortalClient();
+      showToast('Comprobante enviado: queda en revisión', 'success');
+    }
+
+    function openTicketModal() {
+      document.getElementById('ticketDetail').value = '';
+      document.getElementById('ticketModal').classList.remove('hidden');
+    }
+
+    function submitTicket(e) {
+      e.preventDefault();
+      const c = state.clients.find(x => x.id === portalClientId);
+      if (!c) return;
+      state.tickets.push({
+        id: 'TK-' + Date.now(),
+        clientId: c.id,
+        clientName: c.name,
+        reason: document.getElementById('ticketReason').value,
+        detail: document.getElementById('ticketDetail').value.trim(),
+        resolved: false,
+        date: new Date().toISOString()
+      });
+      saveState();
+      closeModal('ticketModal');
+      showToast('Reporte enviado al administrador', 'success');
+    }
+
+    /* =========================================================
+       RESPALDOS, AVISO Y CONTRASEÑA ADMIN
+       ========================================================= */
+    function saveGlobalNotice() {
+      state.globalNotice = document.getElementById('globalNoticeInput').value.trim();
+      saveState();
+      showToast('Aviso global guardado', 'success');
+    }
+
+    async function changeAdminPassword() {
+      const p = document.getElementById('newAdminPassInput').value;
+      if (p.length < 6) return showToast('Mínimo 6 caracteres', 'warn');
+      const record = await hashPinWithSalt(p);
+      localStorage.setItem(ADMIN_AUTH_KEY, JSON.stringify(record));
+      document.getElementById('newAdminPassInput').value = '';
+      showToast('Contraseña actualizada con SHA-256 + salt', 'success');
+    }
+
+    function exportBackupJSON() {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `netpulse_backup_${new Date().toISOString().slice(0,10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('Respaldo JSON descargado', 'success');
+    }
+
+    function importBackupJSON(event) {
+      const file = event.target.files[0];
+      if (!file) return;
+      if (file.size > 5 * 1024 * 1024) {
+        showToast('El archivo excede el límite de 5 MB', 'error');
+        return;
+      }
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const data = JSON.parse(reader.result);
+          if (!data || !Array.isArray(data.clients)) throw new Error('Formato inválido');
+          for (const c of data.clients) {
+            if (typeof c.id !== 'string' || typeof c.name !== 'string' || typeof c.day !== 'number' || typeof c.price !== 'number' || !/^[\w-]+$/.test(c.id) || !Array.isArray(c.payments) || c.payments.length !== 12) {
+              throw new Error('Cliente con datos inválidos');
+            }
+          }
+          const safeId = x => x && /^[\w-]+$/.test(x.id);
+          if (![...(data.expenses || []), ...(data.tickets || [])].every(safeId)) throw new Error('Registro inválido');
+          state = {
+            clients: data.clients,
+            expenses: Array.isArray(data.expenses) ? data.expenses : [],
+            tickets: Array.isArray(data.tickets) ? data.tickets : [],
+            globalNotice: typeof data.globalNotice === 'string' ? data.globalNotice : ''
+          };
+          saveState();
+          renderAll();
+          showToast('Respaldo restaurado correctamente', 'success');
+        } catch (err) {
+          showToast('Archivo JSON inválido o dañado', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function exportToCSV() {
+      const q = v => { const t = String(v); return `"${(/^[=+\-@]/.test(t) ? "'" + t : t).replace(/"/g, '""')}"`; };
+      const headers = ['ID', 'Nombre', 'Dia', 'Tarifa', ...MONTHS_SHORT];
+      const rows = state.clients.map(c => [c.id, c.name, c.day, c.price, ...pays(c).map(p => p ? 'PAGADO' : 'PENDIENTE')].map(q).join(','));
+      const blob = new Blob(['\ufeff' + [headers.join(','), ...rows].join('\r\n')], { type: 'text/csv;charset=utf-8;' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `netpulse_clientes_${viewYear}.csv`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('CSV exportado', 'success');
+    }
+
+    function renderAll() {
+      renderKPIs();
+      renderDirectory();
+      renderCalendar();
+      renderAnnualSheet();
+      renderExpenses();
+      renderTickets();
+      lucide.createIcons();
+    }
+
+    /* =========================================================
+       FONDO INTERACTIVO DE RED WISP (#netPulseBgCanvas)
+       ========================================================= */
+    function initNetPulseBg() {
+      const cv = document.getElementById('netPulseBgCanvas');
+      if (!cv) return;
+      const ctx = cv.getContext('2d');
+      const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      let W = 0, H = 0, px = -999, py = -999, force = 0, target = 0;
+      function resize() {
+        const d = window.devicePixelRatio || 1;
+        W = window.innerWidth; H = window.innerHeight;
+        cv.width = W * d; cv.height = H * d;
+        ctx.setTransform(d, 0, 0, d, 0, 0);
+        if (still) frame(0);
+      }
+      const move = e => { px = e.clientX; py = e.clientY; target = 1; };
+      window.addEventListener('pointermove', move);
+      window.addEventListener('pointerdown', move);
+      ['pointerup', 'pointercancel'].forEach(n => window.addEventListener(n, e => { if (e.pointerType !== 'mouse') target = 0; }));
+      document.documentElement.addEventListener('pointerleave', () => { target = 0; });
+
+      // Cintas de ondas: color, altura relativa, amplitud, velocidad
+      const ribbons = [
+        ['249,115,22', 0.72, 70, 0.00045],
+        ['251,191,36', 0.82, 50, -0.0006],
+        ['52,211,153', 0.24, 60, 0.00035]
+      ];
+      function frame(now) {
+        ctx.clearRect(0, 0, W, H);
+        ctx.globalCompositeOperation = 'lighter';
+        force += (target - force) * 0.06;
+        ribbons.forEach(([rgb, level, amp, speed], r) => {
+          for (let l = 0; l < 14; l++) {
+            ctx.beginPath();
+            for (let x = 0; x <= W + 12; x += 12) {
+              let y = H * level
+                + Math.sin(x * 0.0045 + now * speed + l * 0.16 + r * 2) * amp
+                + Math.sin(x * 0.0017 - now * speed * 0.7 + l * 0.09) * amp * 0.8
+                + (l - 7) * 5;
+              const near = Math.exp(-((x - px) ** 2) / 20000) * force;
+              y += (py - y) * near * 0.55;
+              x ? ctx.lineTo(x, y) : ctx.moveTo(x, y);
+            }
+            ctx.strokeStyle = `rgba(${rgb},${0.05 + 0.13 * (1 - Math.abs(l - 7) / 7)})`;
+            ctx.lineWidth = 1;
+            ctx.stroke();
+          }
+        });
+        ctx.globalCompositeOperation = 'source-over';
+        if (!still) requestAnimationFrame(frame);
+      }
+      resize();
+      window.addEventListener('resize', resize);
+      if (!still) requestAnimationFrame(frame);
+    }
+
+    /* =========================================================
+       INICIALIZACIÓN
+       ========================================================= */
+    window.addEventListener('keydown', e => {
+      if (e.key === 'Escape') document.querySelectorAll('[id$="Modal"]').forEach(m => m.classList.add('hidden'));
+    });
+
+    // Onda desde el punto donde se toca un botón
+    window.addEventListener('pointerdown', e => {
+      const b = e.target.closest('[class*="btn-glow-"]');
+      if (!b || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      const r = b.getBoundingClientRect(), size = Math.max(r.width, r.height) * 2;
+      const o = document.createElement('span');
+      o.className = 'onda';
+      o.style.cssText = `width:${size}px;height:${size}px;left:${e.clientX - r.left - size / 2}px;top:${e.clientY - r.top - size / 2}px`;
+      if (getComputedStyle(b).position === 'static') b.style.position = 'relative';
+      b.style.overflow = 'hidden';
+      b.appendChild(o);
+      setTimeout(() => o.remove(), 600);
+    });
+
+    // Las cifras de cobro cuentan hasta su nuevo valor
+    const renderKPIsBase = renderKPIs;
+    renderKPIs = function () {
+      renderKPIsBase();
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+      ['kpiCollected', 'kpiPending', 'kpiExpenses', 'kpiMultiDebt'].forEach(id => {
+        const el = document.getElementById(id);
+        const end = Number(el.textContent.replace(/[^\d.-]/g, '')) || 0;
+        const from = Number(el.dataset.value || 0), start = performance.now(), run = String(start);
+        el.dataset.value = end; el.dataset.run = run;
+        if (from === end) return;
+        el.textContent = fmtMoney(from);
+        requestAnimationFrame(function step(now) {
+          if (el.dataset.run !== run) return;
+          const t = Math.min(1, Math.max(0, now - start) / 600);
+          el.textContent = fmtMoney(Math.round((from + (end - from) * (1 - (1 - t) ** 3)) * 100) / 100);
+          if (t < 1) requestAnimationFrame(step);
+        });
+      });
+    };
+
+    window.addEventListener('DOMContentLoaded', async () => {
+      loadState();
+      restaurarPagosDeLista();
+      await ensureAdminAuth();
+      initMonthSelect();
+      initNetPulseBg();
+      showRoleGate();
+    });
+  </script>
+<script>
+(() => {
+  let owed, abonar, suspender;
+  const $ = id => document.getElementById(id);
+  const find = id => state.clients.find(c => c.id === id);
+  const btn = (act, text, cls = 'btn-glow-slate', data = '') => `<button type="button" data-x="${act}" ${data} class="px-3 py-2 rounded-xl ${cls} text-xs font-semibold">${text}</button>`;
+  const wa = (c, text) => {
+    const t = String(c.phone || '').replace(/\D/g, '').slice(-10);
+    window.open(`https://wa.me/${t.length === 10 ? '52' + t : ''}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+  };
+  // Meses que ya se pueden cobrar (atrasados o que vencen hoy)
+  const debts = c => {
+    const n = new Date(), y = nowYear(), m = n.getMonth(), list = overdueList(c);
+    if (isActive(c, y, m) && !pays(c, y)[m] && +dueDate(c, y, m) === +today()) list.push([y, m]);
+    return list;
+  };
+
+  let bar, timer;
+  const hideBar = () => { bar && bar.remove(); bar = null; clearTimeout(timer); };
+  function offer(before, y, m) {
+    hideBar();
+    const c = find(before.id);
+    bar = document.createElement('div');
+    bar.className = 'no-print glass-panel rounded-2xl p-3 fixed left-1/2 -translate-x-1/2 bottom-4 z-[70] flex flex-wrap items-center justify-center gap-2 w-[92%] max-w-md text-xs';
+    const paid = pays(c, y)[m];
+    bar.innerHTML = `<span>${escapeHTML(c.name)}, ${MONTHS[m]} ${y}: ${paid ? 'pagado' : 'pendiente'}</span>${btn('undo', 'Deshacer')}${paid ? btn('tr', 'Fue transferencia') : ''}${paid ? btn('wa', 'Enviar recibo', 'btn-glow-emerald') : ''}`;
+    bar.onclick = e => {
+      const a = e.target.dataset.x;
+      if (a === 'wa') wa(c, `Hola ${c.name}, confirmamos tu pago de ${MONTHS[m]} ${y} por ${fmtMoney(c.price)}. Folio NP-${y}${String(m + 1).padStart(2, '0')}-${c.id.replace('CL-', '')}. ¡Gracias!`);
+      if (a === 'tr') {
+        const last = (find(before.id).log || []).filter(x => x.y === y && x.m === m).pop();
+        if (last) { last.method = 'Transferencia'; saveState(); showToast('Registrado como transferencia', 'success'); }
+      }
+      if (a === 'undo') {
+        state.clients[state.clients.findIndex(x => x.id === before.id)] = before;
+        saveState(); hideBar(); renderAll(); showToast('Cambio deshecho', 'info');
+      }
+    };
+    document.body.appendChild(bar);
+    timer = setTimeout(hideBar, 10000);
+  }
+  const copy = id => JSON.parse(JSON.stringify(find(id)));
+  function cobrar(id, y, m) {
+    const c = find(id);
+    if (!c || pays(c, y)[m]) return showToast('Ese mes ya está pagado', 'info');
+    const before = copy(id);
+    pays(c, y)[m] = true; stamp(c, y, m, true);
+    if (c.pendingVerify) delete c.pendingVerify[pKey(y, m)];
+    saveState(); renderAll(); offer(before, y, m);
+  }
+  const baseToggle = togglePayment;
+  togglePayment = (id, m) => { const before = copy(id); baseToggle(id, m); offer(before, viewYear, m); };
+  const baseLock = lockApp;
+  lockApp = () => { hideBar(); close(); baseLock(); };
+
+  // Ventana compartida para ruta y ficha
+  const modal = document.createElement('div');
+  modal.id = 'extraModal';
+  modal.className = 'hidden fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-4';
+  modal.innerHTML = '<div class="w-full max-w-md glass-panel rounded-3xl p-5 space-y-3 max-h-[85vh] overflow-y-auto"></div>';
+  document.body.appendChild(modal);
+  const show = html => { modal.firstChild.innerHTML = html + `<div class="text-right">${btn('close', 'Cerrar')}</div>`; modal.classList.remove('hidden'); };
+  const close = () => modal.classList.add('hidden');
+
+  let skipped = [], current = null;
+  function route() {
+    current = null;
+    const queue = state.clients.filter(c => debts(c).length && !skipped.includes(c.id)).sort((a, b) => debts(b).length - debts(a).length || a.day - b.day);
+    if (!queue.length) return show(`<h3 class="font-bold text-lg">Ruta terminada</h3><p class="text-sm">${skipped.length ? `Dejaste ${skipped.length} para después.` : 'No queda nadie por cobrar hoy.'}</p>`);
+    const c = queue[0], d = debts(c);
+    current = c.id;
+    show(`<p class="text-xs text-stone-400">Quedan ${queue.length} en la ruta</p>
+      <h3 class="font-bold text-2xl">${escapeHTML(c.name)}</h3>
+      <p class="text-sm">Debe ${d.length} ${d.length === 1 ? 'mes' : 'meses'}: ${fmtMoney(owed(c, d))}. Día de pago: ${c.day}.</p>
+      <div class="flex flex-wrap gap-2">${btn('pay', `Cobrar ${MONTHS[d[0][1]]}`, 'btn-glow-orange')}${btn('remind', 'Mandar WhatsApp', 'btn-glow-emerald')}${btn('later', 'Después')}</div>`);
+  }
+  let ficha = null;
+  function card(id) {
+    const c = find(id); if (!c) return;
+    ficha = current = id;
+    const y = nowYear(), d = debts(c), tk = state.tickets.filter(t => t.clientId === id);
+    show(`<h3 class="font-bold text-xl">${escapeHTML(c.name)}</h3>
+      <p class="text-sm">${fmtMoney(c.price)} al mes, día ${c.day}. Deuda: ${fmtMoney(owed(c, d))}.</p>
+      ${(c.pauses || []).some(p => p[1] == null) ? '<p class="text-sm text-amber-300">Servicio suspendido</p>' : ''}
+      ${d.length ? `<div class="flex gap-2"><input id="abonoInput" type="number" min="1" placeholder="Abono a ${MONTHS[d[0][1]]}" class="flex-1 rounded-xl bg-stone-950/80 border border-white/10 px-3 py-2 text-sm">${btn('part', 'Abonar')}</div>` : ''}
+      <div class="grid grid-cols-4 gap-2">${MONTHS_SHORT.map((n, m) => `<div class="p-2 text-center text-xs ${pays(c, y)[m] ? 'badge-glow-emerald' : d.some(x => x[0] === y && x[1] === m) ? 'badge-glow-rose' : 'badge-glow-slate'}">${n}</div>`).join('')}</div>
+      <p class="text-xs text-stone-400">${tk.length ? 'Reportes: ' + tk.map(t => `${escapeHTML(t.reason)} (${t.resolved ? 'resuelto' : 'abierto'})`).join(', ') : 'Sin reportes de falla.'}</p>
+      <div class="flex flex-wrap gap-2">${d.length ? btn('pay', `Cobrar ${MONTHS[d[0][1]]} ${d[0][0]}`, 'btn-glow-orange') + btn('remind', 'Recordar por WhatsApp', 'btn-glow-emerald') : ''}${btn('edit', 'Editar')}${btn('pause', (c.pauses || []).some(p => p[1] == null) ? 'Reactivar' : 'Suspender')}</div>`);
+  }
+  modal.onclick = e => {
+    const a = e.target.dataset.x; if (!a) return;
+    const c = find(current), inCard = ficha;
+    if (a === 'close') { ficha = null; return close(); }
+    if (a === 'later') { skipped.push(c.id); return route(); }
+    if (a === 'edit') { close(); return openEditClientModal(c.id); }
+    const d = debts(c);
+    if (a === 'part' && d.length) { abonar(c, ...d[0], Number($('abonoInput').value)); return card(c.id); }
+    if (a === 'pause') { suspender(c); return card(c.id); }
+    if (a === 'remind') return wa(c, `Hola ${c.name}, te recordamos tu pago de ${d.map(([y, m]) => `${MONTHS[m]} ${y}`).join(', ')}: ${fmtMoney(owed(c, d))}. NetPulse ISP`);
+    if (a === 'pay' && d.length) { cobrar(c.id, ...d[0]); inCard ? card(c.id) : route(); }
+  };
+
+  // Botón de ruta y barra de meta
+  const go = document.createElement('button');
+  go.className = 'px-3.5 py-2 rounded-xl btn-glow-emerald text-xs font-semibold';
+  go.textContent = 'Ruta de cobro';
+  go.onclick = () => { skipped = []; ficha = null; route(); };
+  $('monthSelect').after(go);
+  const goal = document.createElement('section');
+  goal.className = 'glass-panel rounded-2xl p-4';
+  goal.innerHTML = '<p id="goalText" class="text-sm font-semibold"></p><div class="h-3 mt-2 rounded-full bg-stone-900 overflow-hidden"><div id="goalFill" class="h-full bg-emerald-400 transition-all duration-700" style="width:0"></div></div>';
+  $('kpiCollected').closest('section').after(goal);
+  const baseKPIs = renderKPIs;
+  renderKPIs = () => {
+    baseKPIs();
+    const m = currentMonthIndex;
+    let got = 0, all = 0;
+    state.clients.forEach(c => { const p = pays(c)[m]; if (p) got += c.price; if (p || isActive(c, viewYear, m)) all += c.price; });
+    const pct = all ? Math.round(got / all * 100) : 0;
+    $('goalText').textContent = `Meta de ${MONTHS[m]}: ${pct}%. ${all - got ? `Faltan ${fmtMoney(all - got)}.` : '¡Completa!'}`;
+    $('goalFill').style.width = pct + '%';
+  };
+
+  // Nombre: tocar abre la ficha; deslizar a la derecha cobra el mes visible
+  const body = $('directoryTableBody');
+  const style = document.createElement('style');
+  style.textContent = '#directoryTableBody td:first-child{touch-action:pan-y;cursor:pointer;user-select:none;transition:transform .15s}';
+  document.head.appendChild(style);
+  let drag = null;
+  const idOf = td => td.parentElement.querySelector('[onclick^="openEditClientModal"]')?.getAttribute('onclick').split("'")[1];
+  body.addEventListener('pointerdown', e => {
+    const td = e.target.closest('td:first-child');
+    drag = td && idOf(td) ? { td, id: idOf(td), x: e.clientX, y: e.clientY, dx: 0 } : null;
+  });
+  body.addEventListener('pointermove', e => {
+    if (!drag) return;
+    drag.dx = e.clientX - drag.x;
+    drag.td.style.transform = `translateX(${Math.max(0, Math.min(120, drag.dx))}px)`;
+  });
+  body.addEventListener('pointerup', e => {
+    if (!drag) return;
+    const { td, id, dx, y } = drag;
+    drag = null; td.style.transform = '';
+    if (dx > 90) cobrar(id, viewYear, currentMonthIndex);
+    else if (Math.abs(dx) < 8 && Math.abs(e.clientY - y) < 8) card(id);
+  });
+  body.addEventListener('pointercancel', () => { if (drag) drag.td.style.transform = ''; drag = null; });
+
+  // Suspensiones, abonos y caja (se guardan dentro de cada cliente, así van en el respaldo)
+  const baseActive = isActive;
+  isActive = (c, y, m) => baseActive(c, y, m) && !(c.pauses || []).some(([a, b]) => y * 12 + m >= a && (b == null || y * 12 + m < b));
+  const abono = (c, y, m) => (c.abonos && c.abonos[pKey(y, m)]) || 0;
+  owed = (c, list) => list.reduce((n, [y, m]) => n + c.price - abono(c, y, m), 0);
+  const logPay = (c, y, m, amount, method) => (c.log = c.log || []).push({ y, m, amount, method, date: new Date().toISOString() });
+  const baseStamp = stamp;
+  stamp = (c, y, m, on) => {
+    baseStamp(c, y, m, on);
+    if (on) logPay(c, y, m, Math.max(0, c.price - abono(c, y, m)), pendingOf(c, y, m) ? 'Transferencia' : 'Efectivo');
+    else {
+      c.log = (c.log || []).filter(x => x.y !== y || x.m !== m);
+      if (c.abonos) delete c.abonos[pKey(y, m)];
+    }
+  };
+  abonar = (c, y, m, x) => {
+    if (!(x > 0)) return showToast('Escribe cuánto abona', 'warn');
+    if (x >= c.price - abono(c, y, m)) return cobrar(c.id, y, m);
+    const before = copy(c.id);
+    c.abonos = c.abonos || {};
+    c.abonos[pKey(y, m)] = abono(c, y, m) + x;
+    logPay(c, y, m, x, 'Efectivo');
+    saveState(); renderAll(); offer(before, y, m);
+  };
+  suspender = c => {
+    c.pauses = c.pauses || [];
+    const n = new Date(), now = n.getFullYear() * 12 + n.getMonth(), open = c.pauses.find(p => p[1] == null);
+    if (open) open[1] = now; else c.pauses.push([now + 1, null]);
+    saveState(); renderAll();
+    showToast(open ? `${c.name} reactivado` : `${c.name} no genera cobros desde el próximo mes`, 'info');
+  };
+
+  const caja = () => {
+    const day = today(), week = new Date(day);
+    week.setDate(day.getDate() - (day.getDay() + 6) % 7);
+    const all = state.clients.flatMap(c => (c.log || []).map(x => ({ ...x, name: c.name })));
+    const block = (title, from) => {
+      const l = all.filter(x => new Date(x.date) >= from);
+      const sum = k => fmtMoney(l.filter(x => !k || x.method === k).reduce((n, x) => n + x.amount, 0));
+      return `<div class="glass-panel rounded-2xl p-3"><p class="text-sm">${title}</p><p class="text-2xl font-bold">${sum()}</p><p class="text-xs">Efectivo ${sum('Efectivo')}, transferencia ${sum('Transferencia')}</p></div>`;
+    };
+    ficha = null;
+    show(`<h3 class="font-bold text-lg">Corte de caja</h3>${block('Hoy', day)}${block('Esta semana', week)}
+      ${all.filter(x => new Date(x.date) >= day).map(x => `<p class="text-xs">${escapeHTML(x.name)}, ${MONTHS[x.m]}: ${fmtMoney(x.amount)} (${x.method})</p>`).join('')}`);
+  };
+  const cj = document.createElement('button');
+  cj.className = 'px-3.5 py-2 rounded-xl btn-glow-slate text-xs font-semibold';
+  cj.textContent = 'Corte de caja';
+  cj.onclick = caja;
+  go.after(cj);
+
+  // Recordatorio de respaldo (cada 3 días)
+  const note = document.createElement('div');
+  note.className = 'hidden badge-glow-amber rounded-2xl p-3 text-xs flex items-center justify-between gap-3';
+  note.innerHTML = '<span>Tus datos solo están en este navegador y no hay un respaldo reciente.</span><button class="px-3 py-2 rounded-xl btn-glow-orange font-semibold">Respaldar ahora</button>';
+  goal.before(note);
+  const check = () => note.classList.toggle('hidden', Date.now() - Number(localStorage.getItem('netpulse_last_backup') || 0) < 3 * 864e5);
+  note.querySelector('button').onclick = () => exportBackupJSON();
+  const baseExport = exportBackupJSON;
+  exportBackupJSON = () => { baseExport(); localStorage.setItem('netpulse_last_backup', Date.now()); check(); };
+  const kpis2 = renderKPIs;
+  renderKPIs = () => { kpis2(); check(); };
+
+  // Recibo como imagen
+  let rec;
+  const baseReceipt = openReceiptModal;
+  openReceiptModal = (id, m, y = viewYear) => { rec = [id, m, y]; baseReceipt(id, m, y); };
+  const share = document.createElement('button');
+  share.className = 'no-print w-full py-2.5 rounded-xl btn-glow-orange text-xs font-semibold';
+  share.textContent = 'Compartir como imagen';
+  share.onclick = () => {
+    const [id, m, y] = rec, c = find(id), paid = pays(c, y)[m], when = c.paidAt && c.paidAt[pKey(y, m)];
+    const cv = document.createElement('canvas'), g = cv.getContext('2d');
+    cv.width = 720; cv.height = 800;
+    g.fillStyle = '#fff'; g.fillRect(0, 0, 720, 800);
+    g.fillStyle = '#ea6a12'; g.fillRect(0, 0, 720, 130);
+    const text = (t, x, yy, size = 30, color = '#1c1917') => { g.fillStyle = color; g.font = `600 ${size}px sans-serif`; g.fillText(t, x, yy, 640); };
+    text('NetPulse ISP', 50, 82, 48, '#fff');
+    [['Folio', `NP-${y}${String(m + 1).padStart(2, '0')}-${c.id.replace('CL-', '')}`], ['Cliente', c.name], ['Periodo', `${MONTHS[m]} ${y}`], ['Fecha de pago', !paid ? 'Sin pagar' : when ? new Date(when).toLocaleDateString('es-MX') : 'No registrada'], ['Mensualidad', fmtMoney(c.price)], ['Abonado', fmtMoney(paid ? c.price : abono(c, y, m))]]
+      .forEach(([k, v], i) => { text(k, 50, 210 + i * 80, 24, '#78716c'); text(v, 50, 245 + i * 80); });
+    text(paid ? 'PAGADO' : 'PENDIENTE', 50, 750, 44, paid ? '#047857' : '#b45309');
+    cv.toBlob(async blob => {
+      const file = new File([blob], `recibo_${c.id}_${y}_${m + 1}.png`, { type: 'image/png' });
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        try { return await navigator.share({ files: [file] }); } catch (e) { if (e.name === 'AbortError') return; }
+      }
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob); a.download = file.name; a.click();
+      showToast('Imagen descargada', 'success');
+    });
+  };
+  $('receiptBody').after(share);
+})();
+</script>
+<script>
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (d.digits) t.value = t.value.replace(/\D/g, '').slice(0, Number(d.digits));
+  if (d.max && Number(t.value) > Number(d.max)) t.value = d.max;
+  if (t.id === 'cardNumberInput') t.value = t.value.replace(/\D/g, '').slice(0, 16).replace(/(.{4})(?=.)/g, '$1 ');
+  if (t.id === 'cardExpInput') t.value = t.value.replace(/\D/g, '').slice(0, 4).replace(/^(\d{2})(?=\d)/, '$1/');
+  if (t.id === 'speiFolioInput') t.value = t.value.replace(/[^a-z0-9-]/gi, '').toUpperCase();
+  if (t.id === 'abonoInput' && Number(t.value) > 10000) t.value = 10000;
+});
+(() => {
+  const basePay = submitPayment;
+  submitPayment = e => {
+    e.preventDefault();
+    const v = id => document.getElementById(id).value;
+    if (payContext.method === 'card') {
+      const num = v('cardNumberInput').replace(/\D/g, ''), exp = v('cardExpInput').match(/^(0[1-9]|1[0-2])\/(\d{2})$/);
+      if (num.length < 15) return showToast('La tarjeta debe tener 15 o 16 dígitos', 'warn');
+      if (!exp || new Date(2000 + Number(exp[2]), Number(exp[1]), 1) <= new Date()) return showToast('Fecha inválida o tarjeta vencida (MM/AA)', 'warn');
+      if (!/^\d{3,4}$/.test(v('cardCvvInput'))) return showToast('El CVV debe tener 3 o 4 dígitos', 'warn');
+    } else if (v('speiFolioInput').length < 6) return showToast('El folio debe tener al menos 6 caracteres', 'warn');
+    basePay(e);
+  };
+  const basePhone = id => {
+    const n = document.getElementById(id).value;
+    return !n || n.length === 10;
+  };
+  [['submitAddClient', 'addPhone'], ['submitEditClient', 'editPhone']].forEach(([fn, id]) => {
+    const base = window[fn];
+    window[fn] = e => {
+      if (!basePhone(id)) { e.preventDefault(); return showToast('El teléfono debe tener 10 dígitos', 'warn'); }
+      base(e);
+    };
+  });
+})();
+</script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.120.0/dist/umd/supabase.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const sb = window.supabase && window.supabase.createClient('https://tkvewknntkgydfikunxu.supabase.co', 'sb_publishable_TxIZkrO18Ti5Mb4KBVRvDg_vohMnJav');
+  const KEY = 'netpulse_sync';
+  const meta = () => JSON.parse(localStorage.getItem(KEY) || '{}');
+  const setMeta = m => localStorage.setItem(KEY, JSON.stringify(m));
+  let user = null, queue = Promise.resolve();
+
+  const localSave = saveState;
+  saveState = () => {
+    localSave();
+    if (!user) return;
+    setMeta({ ...meta(), dirty: true });
+    queue = queue.then(push).catch(e => { console.error(e); showToast('Sin conexión con la nube. Guardado solo en este equipo.', 'warn'); });
+  };
+
+  function useCloud(row) {
+    state = row.data;
+    localSave();
+    setMeta({ at: row.updated_at, dirty: false, uid: user.id });
+    renderAll();
+  }
+  async function fetchRow() {
+    const { data, error } = await sb.from('netpulse_data').select('data, updated_at').maybeSingle();
+    if (error) throw error;
+    return data;
+  }
+  // Solo actualiza si nadie más guardó desde la última sincronización
+  async function push() {
+    const at = meta().at, body = { data: state, updated_at: new Date().toISOString() };
+    const q = at ? sb.from('netpulse_data').update(body).eq('user_id', user.id).eq('updated_at', at) : sb.from('netpulse_data').insert(body);
+    const { data, error } = await q.select('updated_at');
+    if (error) throw error;
+    if (!data.length) {
+      localStorage.setItem('netpulse_cambio_no_subido', JSON.stringify(state));
+      useCloud(await fetchRow());
+      return showToast('Otro equipo guardó antes. Se cargaron sus datos; repite tu último cambio.', 'error');
+    }
+    setMeta({ at: data[0].updated_at, dirty: false, uid: user.id });
+  }
+  async function sync() {
+    const row = await fetchRow(), m = meta();
+    if (row && m.dirty && m.at === row.updated_at) return push();
+    if (row && m.at === row.updated_at && !m.dirty) return;
+    if (row) {
+      if (!m.at) localStorage.setItem('netpulse_antes_de_nube', JSON.stringify(state));
+      return useCloud(row);
+    }
+    setMeta({});
+    if (state.clients.length) { await push(); showToast('Tus datos se subieron a la nube', 'success'); }
+    else showToast('La nube está vacía: importa tu respaldo JSON', 'warn');
+  }
+
+  const pass = $('adminPasswordInput');
+  pass.parentElement.insertAdjacentHTML('beforebegin', '<div><label class="block text-xs text-stone-400 mb-1.5">Correo</label><input id="adminEmailInput" type="email" required maxlength="100" autocomplete="username" class="w-full rounded-xl bg-stone-950/80 border border-white/10 px-4 py-3 text-sm text-white"></div>');
+  $('pinLockOverlay').querySelector('h2 + p').textContent = 'Entra con tu cuenta de NetPulse';
+  document.querySelector('[onclick="openClientLogin()"]').classList.add('hidden');
+
+  handleAdminLogin = async e => {
+    e.preventDefault();
+    const err = $('adminLoginError'), b = $('adminLoginBtn');
+    const fail = t => { err.textContent = t; err.classList.remove('hidden'); };
+    if (!sb) return fail('No cargó la conexión. Revisa tu internet y recarga.');
+    b.disabled = true;
+    try {
+      const { data, error } = await sb.auth.signInWithPassword({ email: $('adminEmailInput').value.trim(), password: pass.value });
+      if (error) return fail('No se pudo entrar. Revisa correo, contraseña e internet.');
+      user = data.user;
+      if (meta().uid && meta().uid !== user.id) setMeta({});
+      await sync();
+      pass.value = '';
+      hideAllViews();
+      $('adminView').classList.remove('hidden');
+      $('globalNoticeInput').value = state.globalNotice || '';
+      renderAll();
+    } catch (x) {
+      console.error(x);
+      fail('Entraste, pero no se pudo leer la tabla. Revisa que el SQL se haya ejecutado.');
+      user = null;
+    } finally { b.disabled = false; }
+  };
+
+  changeAdminPassword = async () => {
+    const p = $('newAdminPassInput').value;
+    if (p.length < 8) return showToast('Mínimo 8 caracteres', 'warn');
+    const { error } = await sb.auth.updateUser({ password: p });
+    if (error) return showToast('No se pudo cambiar la contraseña', 'error');
+    $('newAdminPassInput').value = '';
+    showToast('Contraseña actualizada', 'success');
+  };
+
+  const lock = lockApp;
+  lockApp = async () => { lock(); await queue; user = null; await sb.auth.signOut({ scope: 'local' }); };
+
+  // Al volver a la pestaña, traer lo que se haya cambiado en otro equipo
+  window.addEventListener('focus', () => {
+    if (user) queue = queue.then(sync).catch(e => console.error(e));
+  });
+})();
+</script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const URL_ = 'https://tkvewknntkgydfikunxu.supabase.co/rest/v1/rpc/portal_cliente';
+  const KEY = 'sb_publishable_TxIZkrO18Ti5Mb4KBVRvDg_vohMnJav';
+  const esc = t => String(t).replace(/[&<>"']/g, x => '&#' + x.charCodeAt(0) + ';');
+  document.querySelector('[onclick="openClientLogin()"]').classList.remove('hidden');
+
+  let cred;
+  async function rpc(name, body) {
+    const r = await fetch(URL_.replace('portal_cliente', name), { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
+    if (!r.ok) throw new Error(r.status);
+    return r.json();
+  }
+  function show(c) {
+    const options = [], sent = [];
+    const year = nowYear(), since = c.since || 2026 * 12, owed = [];
+    let debt = 0, grid = '';
+    for (let y = 2026; y <= year; y++) MONTHS.forEach((name, m) => {
+      const t = y * 12 + m;
+      const paid = !!((y === 2026 ? c.payments : (c.later || {})[y]) || [])[m];
+      const active = t >= since && !(c.pauses || []).some(([a, b]) => t >= a && (b == null || t < b));
+      const late = !paid && active && dueDate(c, y, m) < today();
+      const review = !paid && !!(c.pendientes || {})[pKey(y, m)];
+      const rest = c.price - ((c.abonos || {})[pKey(y, m)] || 0);
+      if (review) sent.push(`${name} ${y}`);
+      else if (!paid && active) options.push(`<option value="${y},${m}">${name} ${y}, ${fmtMoney(rest)}</option>`);
+      if (late) { debt += c.price - ((c.abonos || {})[pKey(y, m)] || 0); owed.push(`${name} ${y}`); }
+      if (y === year) grid += `<div class="p-2 text-center text-xs ${paid ? 'badge-glow-emerald' : late ? 'badge-glow-rose' : 'badge-glow-slate'}">${name}<br>${paid ? 'Pagado' : late ? 'Atrasado' : active ? 'Por pagar' : 'Sin registro'}</div>`;
+    });
+    hideAllViews();
+    const view = $('portalView');
+    view.innerHTML = `<div class="w-full max-w-md mx-auto p-4 space-y-4">
+      <div class="glass-panel rounded-3xl p-5 space-y-2"><h2 class="text-xl font-bold">${esc(c.name)}</h2>
+        <p class="text-sm">Mensualidad ${fmtMoney(c.price)}, día de pago ${esc(c.day)}.</p>
+        <p class="font-semibold">${debt > 0 ? `Debes ${fmtMoney(debt)}: ${owed.join(', ')}` : 'No tienes pagos atrasados.'}</p></div>
+      ${c.aviso ? `<div class="badge-glow-amber rounded-2xl p-3 text-sm">${esc(c.aviso)}</div>` : ''}
+      <div class="glass-panel rounded-3xl p-5 space-y-3 text-sm"><p class="font-semibold text-base">Pagar por transferencia</p>
+        <p>CLABE<br><b class="text-lg font-mono">646197405603848104</b></p>
+        <button id="copyClabe" class="w-full py-2 rounded-xl btn-glow-slate font-semibold">Copiar CLABE</button>
+        <p>Titular: Samuel Tegoma Ambrosio<br>Institución: STP<br>Concepto: ${esc(cred.p_id.trim().toUpperCase())}</p>
+        ${sent.length ? `<p class="badge-glow-sky rounded-xl p-2">En revisión: ${sent.join(', ')}</p>` : ''}
+        ${options.length ? `<p>Cuando transfieras, envía tu folio o clave de rastreo:</p>
+        <form id="payForm" class="space-y-2"><select id="payMonth" class="w-full rounded-xl bg-stone-950 border border-white/10 px-3 py-3">${options.join('')}</select>
+        <input id="payFolio" required minlength="6" maxlength="30" pattern="[A-Za-z0-9\\-]+" placeholder="Folio o clave de rastreo" autocomplete="off" class="w-full rounded-xl bg-stone-950 border border-white/10 px-3 py-3">
+        <button class="w-full py-3 rounded-xl btn-glow-emerald font-semibold">Enviar comprobante</button></form>` : ''}
+        <p id="payMsg" role="alert"></p></div>
+      <div class="glass-panel rounded-3xl p-5 space-y-3"><p class="font-semibold">Año ${year}</p><div class="grid grid-cols-3 gap-2">${grid}</div>
+        <button id="clientExit" class="w-full py-3 rounded-xl btn-glow-orange text-sm font-semibold">Salir</button></div></div>`;
+    view.classList.remove('hidden');
+    $('clientExit').onclick = () => { cred = null; view.innerHTML = ''; showRoleGate(); };
+    $('copyClabe').onclick = () => navigator.clipboard.writeText('646197405603848104').then(() => showToast('CLABE copiada', 'success'), () => showToast('Cópiala manualmente', 'warn'));
+    if ($('payForm')) $('payForm').onsubmit = async e => {
+      e.preventDefault();
+      const [p_anio, p_mes] = $('payMonth').value.split(',').map(Number), button = e.target.querySelector('button');
+      button.disabled = true;
+      try {
+        const r = await rpc('reportar_pago', { ...cred, p_anio, p_mes, p_folio: $('payFolio').value.trim() });
+        if (r.error) { $('payMsg').textContent = r.error; button.disabled = false; return; }
+        show(await rpc('portal_cliente', cred));
+        showToast('Comprobante enviado. Queda en revisión.', 'success');
+      } catch (x) { $('payMsg').textContent = 'No se pudo enviar. Intenta más tarde.'; button.disabled = false; }
+    };
+  }
+
+  const box = document.createElement('section');
+  box.className = 'hidden glass-panel rounded-2xl p-4 space-y-2 text-sm';
+  $('kpiCollected').closest('section').before(box);
+  const base = renderKPIs;
+  renderKPIs = () => {
+    base();
+    const list = state.clients.flatMap(c => Object.entries(c.pendingVerify || {}).map(([k, v]) => ({ c, v, p: parseKey(k) })));
+    box.classList.toggle('hidden', !list.length);
+    box.innerHTML = `<p class="font-semibold">Pagos por verificar (${list.length}). Revisa tu banco antes de aprobar.</p>` + list.map(({ c, v, p: [y, m] }) => `
+      <div class="flex flex-wrap items-center gap-2"><span class="flex-1">${esc(c.name)}, ${MONTHS[m]} ${y}, folio <b>${esc(v.folio)}</b></span>
+      <button onclick="approvePendingVerify('${esc(c.id)}', ${m}, ${y})" class="px-3 py-1 rounded-lg btn-glow-emerald text-xs">Aprobar</button>
+      <button onclick="rejectPending('${esc(c.id)}', ${m}, ${y})" class="px-3 py-1 rounded-lg btn-glow-rose text-xs">Rechazar</button></div>`).join('');
+  };
+  setInterval(() => window.dispatchEvent(new Event('focus')), 60000);
+
+  handleClientLogin = async e => {
+    e.preventDefault();
+    const err = $('clientLoginError');
+    const say = t => { err.textContent = t; err.classList.remove('hidden'); };
+    say('Consultando…');
+    try {
+      cred = { p_id: $('clientIdInput').value, p_nip: $('clientPinInput').value };
+      const c = await rpc('portal_cliente', cred);
+      if (c.error) return say(c.error);
+      err.classList.add('hidden');
+      $('clientPinInput').value = '';
+      show(c);
+    } catch (x) { say('No se pudo consultar. Intenta más tarde.'); }
+  };
+})();
+</script>
+</body>
+</html>
