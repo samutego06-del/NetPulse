@@ -1382,6 +1382,8 @@
         if (!matchQ) return false;
         const paid = !!pays(c)[currentMonthIndex];
         if (quickFilter === 'due') return !paid && isActive(c, viewYear, currentMonthIndex) && dueDate(c, viewYear, currentMonthIndex) <= today();
+        if (quickFilter === 'paid') return paid;
+        if (quickFilter === 'pend') return !paid && isActive(c, viewYear, currentMonthIndex);
         if (quickFilter === 'verify') return Object.keys(c.pendingVerify || {}).length > 0;
         if (quickFilter === 'multi') return getOverdueCountForClient(c) >= 2;
         return true;
@@ -2579,6 +2581,13 @@ document.addEventListener('input', e => {
       if (y === ver) grid += `<button type="button" ${paid ? `data-receipt="${m}"` : `data-mes="${y},${m}"`} class="p-2 rounded-lg text-center text-xs ${paid ? 'badge-glow-emerald' : review ? 'badge-glow-sky' : late ? 'badge-glow-rose' : 'badge-glow-slate'}">${name}<br>${paid ? 'Pagado' : review ? 'En revisión' : late ? 'Atrasado' : active ? 'Por pagar' : 'Sin registro'}</button>`;
     });
     const total = due.reduce((n, x) => n + x.rest, 0);
+    const soon = [0, 1].map(k => new Date(today().getFullYear(), today().getMonth() + k, 1)).map(d => {
+      const y = d.getFullYear(), m = d.getMonth(), date = dueDate(c, y, m), days = Math.round((date - today()) / 864e5);
+      const paid = !!((y === 2026 ? c.payments : (c.later || {})[y]) || [])[m];
+      const active = y * 12 + m >= since && !(c.pauses || []).some(([a, b]) => y * 12 + m >= a && (b == null || y * 12 + m < b));
+      return !paid && active && !(c.pendientes || {})[pKey(y, m)] && days >= 0 && days <= 3 ? { days, label: `${MONTHS[m]} ${y}` } : null;
+    }).filter(Boolean);
+    const reports = c.reportes || [], waiting = reports.filter(r => !r.resuelto).length;
     const day = d => d.toLocaleDateString('es-MX', { day: 'numeric', month: 'long' });
     const copyBtn = (label, value) => `<button type="button" data-copy="${value}" class="px-3 py-2 rounded-xl btn-glow-slate text-xs font-semibold">${label}</button>`;
     const step = (n, title) => `<p class="font-semibold"><span class="inline-block w-6 h-6 mr-2 rounded-full bg-orange-600 text-center leading-6">${n}</span>${title}</p>`;
@@ -2594,6 +2603,7 @@ document.addEventListener('input', e => {
           ${due.map(x => `<p class="text-sm">${x.label}, ${x.late ? 'venció' : 'vence'} el ${day(x.date)}</p>`).join('')}`
           : sent.length ? `<p class="text-2xl font-bold text-sky-300">Pago en revisión</p>`
           : `<p class="text-3xl font-bold text-emerald-300">Estás al día</p>`}
+        ${soon.map(x => `<p class="badge-glow-amber rounded-xl p-2 text-sm font-semibold">Tu pago de ${x.label} vence ${x.days === 0 ? 'hoy' : x.days === 1 ? 'mañana' : `en ${x.days} días`}</p>`).join('')}
         ${sent.length ? `<p class="text-sm text-sky-300">En revisión: ${sent.join(', ')}</p>` : ''}
       </div>
       ${c.aviso ? `<div class="badge-glow-amber rounded-2xl p-3 text-sm">${esc(c.aviso)}</div>` : ''}
@@ -2605,23 +2615,24 @@ document.addEventListener('input', e => {
         ${step(3, 'Envía tu folio')}
         <p class="text-stone-400">La clave de rastreo o folio aparece en el comprobante de tu banco.</p>
         <form id="payForm" class="space-y-2"><select id="payMonth" class="${field}">${open.map(x => `<option value="${x.y},${x.m}" data-rest="${x.rest}">${x.label}, ${fmtMoney(x.rest)}</option>`).join('')}</select>
-          <input id="payFolio" required minlength="6" maxlength="30" pattern="[A-Za-z0-9\\-]+" placeholder="Folio o clave de rastreo" autocomplete="off" class="${field}">
           <button class="w-full py-3 rounded-xl btn-glow-emerald font-semibold">Enviar comprobante</button></form>
         <p id="payMsg" role="alert"></p></div>` : ''}
       <details id="misPagos" class="glass-panel rounded-3xl p-5"><summary class="font-semibold cursor-pointer">Ver mis pagos</summary>
         <div class="flex gap-2 mt-3">${Array.from({ length: year - 2025 }, (_, i) => 2026 + i).map(y => `<button type="button" data-year="${y}" class="flex-1 py-2 rounded-xl text-xs font-semibold ${y === ver ? 'btn-glow-orange' : 'btn-glow-slate'}">${y}</button>`).join('')}</div>
         <p class="text-xs text-stone-400 my-3">Toca un mes pagado para guardar tu recibo, o uno pendiente para pagarlo.</p><div class="grid grid-cols-3 gap-2">${grid}</div></details>
-      <details class="glass-panel rounded-3xl p-5"><summary class="font-semibold cursor-pointer">¿Problemas con tu internet?</summary>
-        <p class="text-xs text-stone-400 my-3">Toca lo que te está pasando.</p>
-        <div class="grid grid-cols-2 gap-2">${Object.keys(FALLAS).map(k => `<button type="button" data-falla="${k}" class="py-3 rounded-xl btn-glow-slate text-xs font-semibold">${k}</button>`).join('')}</div>
-        <div id="fallaAyuda" class="hidden mt-3 space-y-2 text-sm"></div></details>
       <a class="block text-center w-full py-3 rounded-xl btn-glow-emerald text-sm font-semibold" target="_blank" rel="noopener" href="https://wa.me/52${WHATSAPP}?text=${encodeURIComponent('Hola, soy ' + c.name + ' (' + concept + '). Necesito ayuda.')}">Escríbenos por WhatsApp</a>
+      ${reports.length ? `<details class="glass-panel rounded-3xl p-5" ${waiting ? 'open' : ''}><summary class="font-semibold cursor-pointer">Mis reportes</summary>
+        ${reports.map(r => `<div class="flex justify-between gap-3 mt-3 text-sm"><span>${esc(r.motivo)}<br><small class="text-stone-400">${r.fecha ? new Date(r.fecha).toLocaleDateString('es-MX') : ''}</small></span><span class="self-start px-2 py-1 rounded-lg text-xs ${r.resuelto ? 'badge-glow-emerald' : 'badge-glow-amber'}">${r.resuelto ? 'Resuelto' : 'Recibido'}</span></div>`).join('')}</details>` : ''}
       <details class="glass-panel rounded-3xl p-5"><summary class="font-semibold cursor-pointer">Reportar una falla</summary>
         <form id="faultForm" class="space-y-2 mt-3 text-sm">
           <select id="faultReason" class="${'w-full rounded-xl bg-stone-950 border border-white/10 px-3 py-3'}"><option>Sin internet</option><option>Internet lento</option><option>Se desconecta</option><option>Otro</option></select>
           <textarea id="faultDetail" maxlength="300" rows="3" placeholder="¿Qué pasa? (opcional)" class="w-full rounded-xl bg-stone-950 border border-white/10 px-3 py-3"></textarea>
           <button class="w-full py-3 rounded-xl btn-glow-orange font-semibold">Enviar reporte</button>
           <p id="faultMsg" role="alert"></p></form></details>
+      <details class="glass-panel rounded-3xl p-5"><summary class="font-semibold cursor-pointer">Cambiar mi NIP</summary>
+        <form id="nipForm" class="space-y-2 mt-3 text-sm">
+          ${['nipNew', 'nipRepeat'].map((id, i) => `<input id="${id}" type="password" inputmode="numeric" maxlength="6" data-digits="6" required autocomplete="new-password" placeholder="${i ? 'Repite el NIP nuevo' : 'NIP nuevo de 6 números'}" class="w-full rounded-xl bg-stone-950 border border-white/10 px-3 py-3">`).join('')}
+          <button class="w-full py-3 rounded-xl btn-glow-slate font-semibold">Guardar NIP</button><p id="nipMsg" role="alert"></p></form></details>
       <button id="clientExit" class="w-full py-3 rounded-xl btn-glow-orange text-sm font-semibold">Salir</button></div>`;
     view.classList.remove('hidden');
 
@@ -2630,7 +2641,7 @@ document.addEventListener('input', e => {
       const opt = [...(($('payMonth') || {}).options || [])].find(o => o.value === b.dataset.mes);
       if (!opt) return showToast('Ese mes no tiene un pago pendiente', 'info');
       $('payMonth').value = opt.value; $('payMonth').onchange();
-      $('payForm').scrollIntoView({ behavior: 'smooth', block: 'center' }); $('payFolio').focus({ preventScroll: true });
+      $('payForm').scrollIntoView({ behavior: 'smooth', block: 'center' });
     });
     view.querySelectorAll('[data-falla]').forEach(b => b.onclick = () => {
       const k = b.dataset.falla, box = $('fallaAyuda'), steps = FALLAS[k];
@@ -2645,6 +2656,18 @@ document.addEventListener('input', e => {
       box.onchange = update; update(); box.classList.remove('hidden');
     });
     $('clientExit').onclick = () => { cred = null; view.innerHTML = ''; showRoleGate(); };
+    $('nipForm').onsubmit = async e => {
+      e.preventDefault();
+      const form = e.target, button = form.querySelector('button'), msg = $('nipMsg'), nuevo = $('nipNew').value;
+      if (!/^\d{6}$/.test(nuevo) || nuevo !== $('nipRepeat').value) { msg.textContent = 'Escribe el mismo NIP de 6 números en los dos campos.'; return; }
+      button.disabled = true;
+      try {
+        const r = await rpc('cambiar_nip', { ...cred, p_nuevo: nuevo });
+        msg.textContent = r.error || 'NIP actualizado. Úsalo la próxima vez.';
+        if (!r.error) { cred.p_nip = nuevo; form.reset(); }
+      } catch (x) { msg.textContent = 'No se pudo guardar. Intenta más tarde.'; }
+      button.disabled = false;
+    };
     $('faultForm').onsubmit = async e => {
       e.preventDefault();
       const form = e.target, button = form.querySelector('button'), msg = $('faultMsg');
@@ -2652,7 +2675,7 @@ document.addEventListener('input', e => {
       try {
         const r = await rpc('reportar_falla', { ...cred, p_motivo: $('faultReason').value, p_detalle: $('faultDetail').value.trim() });
         msg.textContent = r.error || 'Reporte enviado. Te contactaremos.';
-        if (!r.error) form.querySelector('textarea').value = '';
+        if (!r.error) { showToast('Reporte enviado', 'success'); show(await rpc('portal_cliente', cred)); }
         else button.disabled = false;
       } catch (x) { msg.textContent = 'No se pudo enviar. Intenta más tarde.'; button.disabled = false; }
     };
@@ -2671,7 +2694,9 @@ document.addEventListener('input', e => {
       text('Comprobante de pago', 190, 26, '#78716c');
       text(c.name, 250); text(`Cliente ${concept}`, 310); text(`${MONTHS[m]} ${year}`, 370); text(`Mensualidad ${fmtMoney(c.price)}`, 430);
       text(`Folio NP-${year}${String(m + 1).padStart(2, '0')}-${concept.replace('CL-', '')}`, 490);
-      text('PAGADO', 570, 46, '#047857');
+      const when = (c.pagado_el || {})[year === 2026 ? m : `${year}-${m}`];
+      if (when) text(`Fecha de pago: ${new Date(when).toLocaleDateString('es-MX')}`, 530, 28);
+      text('PAGADO', 590, 46, '#047857');
       const a = document.createElement('a');
       a.href = cv.toDataURL('image/png'); a.download = `recibo_${concept}_${year}_${m + 1}.png`; a.click();
     });
@@ -2681,12 +2706,14 @@ document.addEventListener('input', e => {
       const L = morphLoader(button);
       if (!L) return;
       try {
-        const r = await rpc('reportar_pago', { ...cred, p_anio, p_mes, p_folio: $('payFolio').value.trim() });
+        const text = `Hola, soy ${c.name} (${concept}). Te envío mi comprobante de pago de ${MONTHS[p_mes]} ${p_anio}.`;
+        window.open(`https://wa.me/52${WHATSAPP}?text=${encodeURIComponent(text)}`, '_blank', 'noopener');
+        const r = await rpc('reportar_pago', { ...cred, p_anio, p_mes, p_folio: 'WHATSAPP' });
         if (r.error) { await L.done(false); $('payMsg').textContent = r.error; return; }
         const fresh = await rpc('portal_cliente', cred);
         await L.done(true);
         show(fresh);
-        showToast('Comprobante enviado. Queda en revisión.', 'success');
+        showToast('Adjunta la foto en WhatsApp y envíala. Tu pago queda en revisión.', 'success');
       } catch (x) { await L.done(false); $('payMsg').textContent = 'No se pudo enviar. Intenta más tarde.'; }
     };
   }
@@ -3103,6 +3130,244 @@ window.morphLoader = btn => {
     prompt_ = null;
     b.classList.add('hidden');
   };
+})();
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Sora:wght@600;700;800&display=swap" rel="stylesheet">
+<style>
+h1,h2,h3,#kpiCollected,#kpiPending,#kpiExpenses,#kpiMultiDebt,#goalText { font-family:'Sora',sans-serif !important; letter-spacing:-.02em; }
+.kpi { position:relative; overflow:hidden; cursor:pointer; transition:transform .15s; border-top:3px solid var(--k) !important; }
+.kpi:hover { transform:translateY(-3px); }
+.kpi::after { content:''; position:absolute; inset:0; pointer-events:none; opacity:0; transition:opacity .2s; background:radial-gradient(180px circle at var(--x,50%) var(--y,50%),rgba(255,255,255,.09),transparent 70%); }
+.kpi:hover::after { opacity:1; }
+#kpiCollected,#kpiPending,#kpiExpenses,#kpiMultiDebt { font-size:2rem !important; }
+@media (min-width:900px) { .kpi-grid { grid-template-columns:1.5fr 1fr 1fr 1fr !important; } #kpiCollected { font-size:2.6rem !important; } }
+.ini { float:left; width:38px; height:38px; margin-right:10px; border-radius:50%; display:flex; align-items:center; justify-content:center; font:700 13px 'Sora',sans-serif; background:#231d1a; border:2px solid #78716c; }
+mark.hit { background:#facc15; color:#1c1917; border-radius:3px; }
+#okMark { position:fixed; inset:0; margin:auto; width:96px; height:96px; border-radius:50%; background:#059669; color:#fff; font-size:56px; display:flex; align-items:center; justify-content:center; z-index:90; pointer-events:none; animation:ok .9s ease-out forwards; }
+@keyframes ok { 0%{transform:scale(.3);opacity:0} 30%{transform:scale(1.1);opacity:1} 70%{transform:scale(1);opacity:1} 100%{opacity:0} }
+@media (prefers-reduced-motion:reduce) { .kpi { transition:none; } .kpi:hover { transform:none; } #okMark { animation-duration:.6s; animation-name:none; } }
+</style>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  // Tarjetas que filtran la lista
+  [['kpiCollected', 'paid', '#34d399'], ['kpiPending', 'pend', '#fbbf24'], ['kpiExpenses', 'gastos', '#fb923c'], ['kpiMultiDebt', 'multi', '#fb7185']].forEach(([id, filter, color]) => {
+    let card = $(id);
+    while (card.parentElement && !card.parentElement.className.includes('grid-cols')) card = card.parentElement;
+    card.parentElement.classList.add('kpi-grid');
+    card.classList.add('kpi');
+    card.style.setProperty('--k', color);
+    card.tabIndex = 0;
+    const open = () => {
+      if (filter === 'gastos') return switchTab('expenses');
+      switchTab('directory'); setQuickFilter(filter);
+      $('directoryTableBody').scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    card.addEventListener('click', open);
+    card.addEventListener('keydown', e => { if (e.key === 'Enter') open(); });
+    card.addEventListener('pointermove', e => {
+      const r = card.getBoundingClientRect();
+      card.style.setProperty('--x', `${e.clientX - r.left}px`);
+      card.style.setProperty('--y', `${e.clientY - r.top}px`);
+    });
+  });
+
+  // Iniciales con color de estado y coincidencias de búsqueda
+  const body = $('directoryTableBody');
+  function decorate() {
+    const q = ($('searchInput')?.value || '').trim().toLowerCase();
+    body.querySelectorAll('tr').forEach(tr => {
+      const td = tr.cells[0], id = tr.querySelector('[onclick^="openEditClientModal"]')?.getAttribute('onclick').split("'")[1];
+      const c = state.clients.find(x => x.id === id);
+      if (!c || td.querySelector('.ini')) return;
+      const paid = pays(c)[currentMonthIndex], late = !paid && getOverdueCountForClient(c) > 0;
+      const av = document.createElement('span');
+      av.className = 'ini';
+      av.setAttribute('aria-hidden', 'true');
+      av.textContent = c.name.split(/\s+/).slice(0, 2).map(w => w[0]).join('').toUpperCase();
+      av.style.borderColor = paid ? '#34d399' : late ? '#fb7185' : '#fbbf24';
+      td.prepend(av);
+      if (!q) return;
+      const walker = document.createTreeWalker(td, NodeFilter.SHOW_TEXT);
+      let node;
+      while ((node = walker.nextNode())) {
+        const i = node.data.toLowerCase().indexOf(q);
+        if (i < 0 || node.parentElement === av) continue;
+        const hit = node.splitText(i);
+        hit.splitText(q.length);
+        const m = document.createElement('mark');
+        m.className = 'hit';
+        hit.replaceWith(m);
+        m.appendChild(hit);
+        break;
+      }
+    });
+  }
+  new MutationObserver(decorate).observe(body, { childList: true });
+
+  // Palomita y vibración al cobrar
+  const baseStamp = stamp;
+  stamp = (c, y, m, on) => {
+    baseStamp(c, y, m, on);
+    if (!on) return;
+    $('okMark')?.remove();
+    const ok = document.createElement('div');
+    ok.id = 'okMark'; ok.textContent = '✓';
+    document.body.appendChild(ok);
+    setTimeout(() => ok.remove(), 900);
+    navigator.vibrate?.(60);
+  };
+})();
+</script>
+<style>
+#syncChip { position:fixed; top:calc(8px + env(safe-area-inset-top,0px)); right:8px; z-index:45; padding:5px 10px; border-radius:99px; font-size:11px; font-weight:700; background:#1a1714; border:1px solid var(--n); color:var(--n); pointer-events:none; }
+#dock { display:none; }
+@media (max-width:760px) {
+  #dock.on { display:grid; grid-template-columns:repeat(4,1fr); position:fixed; left:0; right:0; bottom:0; z-index:44; background:#14110f; border-top:1px solid #332a26; padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px)); }
+  #dock button { min-height:52px; font-size:12px; font-weight:600; color:#e7e5e4; border-radius:12px; }
+  #dock button span { display:block; font-size:19px; }
+  #dock button:active { background:#ea580c; }
+  #adminView { padding-bottom:96px !important; }
+  .fixed.bottom-4 { bottom:86px !important; }
+}
+</style>
+<script>
+(() => {
+  const admin = document.getElementById('adminView');
+  const chip = document.createElement('div');
+  chip.id = 'syncChip';
+  chip.setAttribute('role', 'status');
+  const dock = document.createElement('nav');
+  dock.id = 'dock';
+  dock.setAttribute('aria-label', 'Accesos rápidos');
+  dock.innerHTML = [['inicio', '⌂', 'Inicio'], ['cobrar', '$', 'Cobrar'], ['avisos', '✉', 'Avisos'], ['mas', '☰', 'Más']]
+    .map(([a, i, t]) => `<button type="button" data-go="${a}"><span aria-hidden="true">${i}</span>${t}</button>`).join('');
+  document.body.append(chip, dock);
+  const press = text => [...admin.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(text))?.click();
+  dock.onclick = e => {
+    const go = e.target.closest('button')?.dataset.go;
+    if (go === 'cobrar') press('Ruta de cobro');
+    if (go === 'avisos') press('Recordatorios');
+    if (go === 'inicio') { switchTab('directory'); setQuickFilter('all'); window.scrollTo({ top: 0, behavior: 'smooth' }); }
+    if (go === 'mas') admin.querySelector('[data-tab]').parentElement.scrollIntoView({ behavior: 'smooth' });
+  };
+  function refresh() {
+    const inside = !admin.classList.contains('hidden');
+    dock.classList.toggle('on', inside);
+    chip.hidden = !inside;
+    const dirty = JSON.parse(localStorage.getItem('netpulse_sync') || '{}').dirty;
+    const [text, color] = !navigator.onLine ? ['Sin conexión', '#fb7185'] : dirty ? ['Pendiente de subir', '#fbbf24'] : ['Guardado en la nube', '#34d399'];
+    if (chip.textContent !== text) chip.textContent = text;
+    chip.style.setProperty('--n', color);
+  }
+  new MutationObserver(refresh).observe(admin, { attributes: true, attributeFilter: ['class'] });
+  window.addEventListener('online', () => { window.dispatchEvent(new Event('focus')); refresh(); });
+  window.addEventListener('offline', refresh);
+  setInterval(refresh, 1000);
+  refresh();
+})();
+</script>
+<style>
+#portalView .pv { width:100%; max-width:28rem; margin:auto; padding:16px; display:grid; gap:16px; align-content:start; }
+#portalView .pv-col { display:grid; gap:16px; align-content:start; min-width:0; }
+#portalView .pv-row { display:flex; align-items:center; justify-content:space-between; gap:12px; padding:10px 0; border-bottom:1px solid #ffffff14; }
+#portalView .pv-row small { display:block; color:#a8a29e; }
+#portalView .pv-row b { overflow-wrap:anywhere; }
+#portalView .pv-help { padding:4px 20px 16px; }
+#portalView .pv-help details { padding:14px 0; border-bottom:1px solid #ffffff14; }
+#portalView .pv-help summary { font-weight:600; cursor:pointer; }
+#portalView .pv-help a { margin-top:14px; }
+@media (min-width:900px) { #portalView .pv { max-width:58rem; grid-template-columns:1fr 1fr; padding-top:32px; } }
+</style>
+<script>
+(() => {
+  const view = document.getElementById('portalView');
+  const el = (tag, cls) => Object.assign(document.createElement(tag), { className: cls || '' });
+  function organize() {
+    const wrap = view.firstElementChild;
+    const exit = view.querySelector('#clientExit');
+    if (!wrap || !exit || wrap.classList.contains('pv')) return;
+    const left = el('div', 'pv-col'), right = el('div', 'pv-col');
+    const summary = wrap.firstElementChild, notice = wrap.querySelector(':scope > .badge-glow-amber');
+    const pay = view.querySelector('#payForm')?.closest('.glass-panel');
+    const history = view.querySelector('[data-receipt], .grid-cols-3')?.closest('details');
+    const report = view.querySelector('#faultForm')?.closest('details');
+    const whatsapp = wrap.querySelector(':scope > a[href^="https://wa.me"]');
+    const others = [...wrap.querySelectorAll(':scope > details')].filter(d => d !== history && d !== report);
+
+    if (pay) {
+      const buttons = [...pay.querySelectorAll('[data-copy]')], select = pay.querySelector('#payMonth');
+      const concept = buttons[2].dataset.copy;
+      const rows = el('div');
+      const amount = () => '$' + Number(select.selectedOptions[0].dataset.rest).toLocaleString('es-MX');
+      [['CLABE', buttons[0].dataset.copy], ['Monto', amount()], ['Concepto', concept]].forEach(([label, value], i) => {
+        const row = el('div', 'pv-row'), text = el('div');
+        text.append(Object.assign(el('small'), { textContent: label }), Object.assign(el('b', i ? '' : 'font-mono'), { textContent: value }));
+        buttons[i].textContent = 'Copiar';
+        row.append(text, buttons[i]);
+        rows.append(row);
+      });
+      const update = () => { rows.children[1].querySelector('b').textContent = amount(); buttons[1].dataset.copy = select.selectedOptions[0].dataset.rest; };
+      select.addEventListener('change', update);
+      view.onclick = () => setTimeout(update);
+      const title = Object.assign(el('p', 'font-semibold text-base'), { textContent: 'Pagar por transferencia' });
+      const owner = Object.assign(el('p', 'text-stone-400'), { textContent: 'Samuel Tegoma Ambrosio · STP' });
+      const hint = Object.assign(el('p', 'text-stone-400'), { textContent: 'Después de transferir, toca el botón y adjunta la foto de tu comprobante en WhatsApp.' });
+      pay.replaceChildren(title, owner, rows, hint, pay.querySelector('#payForm'), pay.querySelector('#payMsg'));
+    }
+
+    const help = el('div', 'glass-panel rounded-3xl pv-help');
+    help.append(...others, ...(report ? [report] : []), ...(whatsapp ? [whatsapp] : []));
+    help.querySelectorAll('details').forEach(d => d.classList.remove('glass-panel', 'rounded-3xl', 'p-5'));
+    if (notice) {
+      notice.className = 'badge-glow-amber rounded-2xl p-4 text-sm';
+      notice.prepend(Object.assign(el('p', 'font-bold text-base'), { textContent: '📢 Aviso de la red' }));
+    }
+    left.append(...(notice ? [notice] : []), summary, ...(pay ? [pay] : []));
+    right.append(...(history ? [history] : []), help, exit);
+    exit.className = 'w-full py-3 rounded-xl btn-glow-slate text-sm font-semibold';
+    wrap.className = 'pv';
+    wrap.replaceChildren(left, right);
+  }
+  new MutationObserver(organize).observe(view, { childList: true });
+})();
+</script>
+<style>
+/* La pantalla no se sale a los lados ni se aleja */
+html, body { max-width:100%; overflow-x:hidden; overflow-x:clip; -webkit-text-size-adjust:100%; text-size-adjust:100%; }
+body { overscroll-behavior-x:none; }
+button, a, summary, input, select, textarea, label { touch-action:manipulation; }
+#portalView, #portalView * { min-width:0; box-sizing:border-box; }
+#portalView { width:100%; overflow-wrap:anywhere; }
+@media (max-width:760px) {
+  input, select, textarea { font-size:16px !important; }
+  canvas#netPulseBgCanvas { max-width:100vw; }
+  #portalView .pv { padding:12px 12px calc(24px + env(safe-area-inset-bottom,0px)); gap:12px; }
+  #portalView .pv-col { gap:12px; }
+  #portalView summary { min-height:36px; display:flex; align-items:center; gap:8px; }
+  #portalView summary::before { content:'▸'; transition:transform .25s; }
+  #portalView details[open] > summary::before { transform:rotate(90deg); }
+}
+@media screen and (prefers-reduced-motion:no-preference) {
+  @keyframes pvIn { from { opacity:0; transform:translateY(18px); } }
+  @keyframes pvOpen { from { opacity:0; transform:translateY(-8px); } }
+  #portalView .pv-col > * { animation:pvIn .45s cubic-bezier(.2,.8,.2,1) backwards; }
+  #portalView .pv-col > :nth-child(2) { animation-delay:.08s; }
+  #portalView .pv-col > :nth-child(3) { animation-delay:.16s; }
+  #portalView .pv-col + .pv-col > * { animation-delay:.22s; }
+  #portalView details[open] > :not(summary) { animation:pvOpen .3s ease-out; }
+  #portalView button, #portalView a { transition:transform .12s, filter .12s; }
+  #portalView button:active, #portalView a:active { transform:scale(.97); filter:brightness(1.15); }
+}
+</style>
+<script>
+(() => {
+  const meta = document.querySelector('meta[name="viewport"]');
+  if (meta) meta.content = 'width=device-width, initial-scale=1, minimum-scale=1, viewport-fit=cover';
+  // Al entrar o salir, la pantalla empieza arriba y sin desplazamiento lateral
+  const view = document.getElementById('portalView');
+  new MutationObserver(() => window.scrollTo(0, 0))
+    .observe(view, { attributes: true, attributeFilter: ['class'] });
 })();
 </script>
 </body>
