@@ -2551,7 +2551,7 @@ document.addEventListener('input', e => {
   const esc = t => String(t).replace(/[&<>"']/g, x => '&#' + x.charCodeAt(0) + ';');
   document.querySelector('[onclick="openClientLogin()"]').classList.remove('hidden');
 
-  let cred;
+  let cred, lastData, lastVer;
   const FALLAS = {
     'Sin internet': ['Desconectar router y antena 30 segundos', 'Revisar que los cables estén bien conectados', 'Ver que las luces del router enciendan'],
     'Internet lento': ['Reiniciar el router', 'Acercarme al router', 'Desconectar equipos que no uso'],
@@ -2564,6 +2564,7 @@ document.addEventListener('input', e => {
     return r.json();
   }
   function show(c, ver) {
+    lastData = JSON.stringify(c); lastVer = ver;
     const WHATSAPP = '2941374699';
     const CLABE = '646197405603848104';
     const year = nowYear(), since = c.since || 2026 * 12, concept = cred.p_id.trim().toUpperCase();
@@ -2736,6 +2737,34 @@ document.addEventListener('input', e => {
       };
     }
   }
+
+  // El portal del cliente se actualiza solo cada 15 segundos y al volver a la app
+  let busy = false;
+  async function refreshPortal() {
+    const view = $('portalView');
+    const typing = () => view.contains(document.activeElement) && /INPUT|TEXTAREA|SELECT/.test(document.activeElement.tagName)
+      || [...view.querySelectorAll('textarea, input:not([type=file])')].some(i => i.value)
+      || !!view.querySelector('form button:disabled');
+    if (!cred || busy || document.hidden || view.classList.contains('hidden') || typing()) return;
+    busy = true;
+    try {
+      const sent = cred;
+      const c = await rpc('portal_cliente', sent);
+      if (cred !== sent || c.error || JSON.stringify(c) === lastData || typing()) return;
+      const open = [...view.querySelectorAll('details')].filter(d => d.open).map(d => d.querySelector('summary').textContent);
+      const top = window.scrollY;
+      show(c, lastVer);
+      setTimeout(() => {
+        view.querySelectorAll('details').forEach(d => { if (open.includes(d.querySelector('summary').textContent)) d.open = true; });
+        window.scrollTo(0, top);
+      }, 50);
+      showToast('Tu cuenta se actualizó', 'info');
+    } catch (x) { console.error(x); }
+    finally { busy = false; }
+  }
+  setInterval(refreshPortal, 15000);
+  document.addEventListener('visibilitychange', refreshPortal);
+  window.addEventListener('online', refreshPortal);
 
   const box = document.createElement('section');
   box.className = 'hidden glass-panel rounded-2xl p-4 space-y-2 text-sm';
@@ -3618,6 +3647,17 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
   if (bar) Object.assign(bar.style, { position: 'relative', zIndex: '40', overflow: 'visible' });
   items.addEventListener('click', () => { menu.open = false; });
   document.addEventListener('click', e => { if (!menu.contains(e.target)) menu.open = false; });
+})();
+</script>
+<script>
+(() => {
+  const email = document.getElementById('adminEmailInput');
+  if (!email) return;
+  email.setAttribute('autocapitalize', 'none');
+  email.setAttribute('spellcheck', 'false');
+  const clean = () => { email.value = email.value.trim().toLowerCase(); };
+  email.addEventListener('blur', clean);
+  email.closest('form').addEventListener('submit', clean, true);
 })();
 </script>
 </body>

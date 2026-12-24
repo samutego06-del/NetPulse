@@ -1,5 +1,5 @@
 // Siempre intenta la versión nueva; usa la copia solo si no hay internet
-const CACHE = 'netpulse-v6';
+const CACHE = 'netpulse-v8';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(clients.claim()));
 self.addEventListener('fetch', e => {
