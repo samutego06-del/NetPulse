@@ -2562,8 +2562,9 @@ document.addEventListener('input', e => {
   async function rpc(name, body) {
     const r = await fetch(URL_.replace('portal_cliente', name), { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
     if (!r.ok) throw new Error(r.status);
+    if (name === 'portal_cliente') window.npCred = body;
     if (name !== 'portal_cliente') setTimeout(() => window.npNotify?.(), 300);
-    return r.json();
+    return r.json().then(x => { if (name === 'portal_cliente' && x.aviso) x.aviso = window.npFiltrarAviso(x.aviso, body.p_id); return x; });
   }
   function show(c, ver) {
     lastData = JSON.stringify(c); lastVer = ver;
@@ -3693,6 +3694,9 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
 <style>
 #netPop { position:fixed; inset:0; z-index:100; display:flex; align-items:center; justify-content:center; padding:20px; background:rgba(0,0,0,.82); }
 #netPop .card { width:100%; max-width:360px; text-align:center; border-radius:28px; padding:26px 22px; color:#fff; background:linear-gradient(160deg,#3d2806,#17100b 65%); border:2px solid #f59e0b; box-shadow:0 0 45px rgba(245,158,11,.45); }
+#netPop .flake { position:absolute; top:-30px; font-style:normal; pointer-events:none; animation:fall 3.5s linear infinite; }
+@keyframes fall { to { transform:translateY(105vh) rotate(300deg); } }
+@media (prefers-reduced-motion:reduce) { #netPop .flake { display:none; } }
 #netPop .icon { width:84px; height:84px; margin:0 auto 14px; border-radius:50%; display:flex; align-items:center; justify-content:center; font-size:42px; background:linear-gradient(#ffd60a,#ff7a00); }
 #netPop small { color:#fbbf24; font-weight:800; letter-spacing:.12em; }
 #netPop p { margin:12px 0 20px; font-size:21px; font-weight:700; line-height:1.35; overflow-wrap:anywhere; max-height:35vh; overflow-y:auto; }
@@ -3726,7 +3730,9 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
     pop.dataset.text = text;
     pop.setAttribute('role', 'alertdialog');
     pop.setAttribute('aria-label', 'Aviso de la red');
-    pop.innerHTML = '<div class="card"><div class="icon" aria-hidden="true">📢</div><small>AVISO DE NETPULSE</small><p></p><button type="button">Entendido</button></div>';
+    const kind = window.npTipo || { icon: '📢', name: 'AVISO' };
+    pop.innerHTML = `<div class="card"><div class="icon" aria-hidden="true">${kind.icon}</div><small>${kind.name} · NETPULSE</small><p></p><button type="button">Entendido</button></div>`;
+    if (kind.party) for (let i = 0; i < 24; i++) pop.appendChild(Object.assign(document.createElement('i'), { className: 'flake', textContent: ['❄', '✨', '🎄', '🎁'][i % 4], style: `left:${i * 4.2}%;animation-delay:${(i % 7) * .45}s` }));
     pop.querySelector('p').textContent = text;
     pop.querySelector('button').onclick = () => { accepted = text; close(); };
     const help = view.querySelector('a[href^="https://wa.me"]');
@@ -3738,6 +3744,107 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
   new MutationObserver(() => setTimeout(check)).observe(view, { childList: true, attributes: true, attributeFilter: ['class'] });
 })();
 </script>
-<div style="text-align:center;font-size:10px;color:#78716c;padding:8px">Versión 11</div>
+<div style="text-align:center;font-size:10px;color:#78716c;padding:8px">Versión 13</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const TYPES = { aviso: '📢', mantenimiento: '🛠️', falla: '⚠️', promo: '🎁', fiesta: '🎄' };
+  const NAMES = { aviso: 'Aviso', mantenimiento: 'Mantenimiento', falla: 'Falla', promo: 'Promoción', fiesta: 'Felicitación' };
+  // Se guarda como [tipo|hasta|ids] texto
+  const parse = raw => {
+    const m = String(raw || '').match(/^\[(\w+)\|([\d-]*)\|([\w,-]*)\] ([\s\S]*)$/);
+    return m ? { type: m[1], until: m[2], ids: m[3], text: m[4] } : { type: 'aviso', until: '', ids: '', text: String(raw || '') };
+  };
+  window.npFiltrarAviso = (raw, id) => {
+    const a = parse(raw), day = new Date().toLocaleDateString('en-CA');
+    if (!a.text || (a.until && day > a.until) || (a.ids && !a.ids.split(',').includes(String(id).trim().toUpperCase()))) return '';
+    window.npTipo = { icon: TYPES[a.type] || '📢', name: (NAMES[a.type] || 'Aviso').toUpperCase(), party: a.type === 'fiesta' };
+    return a.text;
+  };
+  const area = $('globalNoticeInput');
+  if (!area) return;
+  const field = 'w-full rounded-xl bg-stone-950 border border-white/10 px-3 py-2 text-sm text-white mb-2';
+  area.insertAdjacentHTML('beforebegin', `<select id="noticeType" class="${field}">${Object.keys(NAMES).map(k => `<option value="${k}">${TYPES[k]} ${NAMES[k]}</option>`).join('')}</select>
+    <label class="block text-xs text-stone-400">Se quita después del (opcional)<input id="noticeUntil" type="date" class="${field}"></label>
+    <select id="noticeZone" class="${field}"></select>`);
+  let zones = '';
+  function fill() {
+    const names = [...new Set(state.clients.map(c => c.sector).filter(Boolean))].sort();
+    if (names.join('|') !== zones || !$('noticeZone').options.length) {
+      zones = names.join('|');
+      $('noticeZone').replaceChildren(new Option('Para todos los clientes', ''), ...names.map(n => new Option('Solo zona: ' + n, n)));
+    }
+    if (area.value.startsWith('[')) {
+      const a = parse(area.value);
+      area.value = a.text; $('noticeType').value = a.type; $('noticeUntil').value = a.until;
+    }
+  }
+  saveGlobalNotice = () => {
+    const text = area.value.trim(), zone = $('noticeZone').value;
+    const ids = zone ? state.clients.filter(c => c.sector === zone).map(c => c.id).join(',') : '';
+    state.globalNotice = text ? `[${$('noticeType').value}|${$('noticeUntil').value}|${ids}] ${text}` : '';
+    saveState();
+    showToast(text ? 'Aviso publicado' : 'Aviso quitado', 'success');
+  };
+  const base = renderKPIs;
+  renderKPIs = () => { base(); fill(); };
+  fill();
+})();
+</script>
+<script>
+(() => {
+  const URL_ = 'https://tkvewknntkgydfikunxu.supabase.co';
+  const KEY = 'sb_publishable_TxIZkrO18Ti5Mb4KBVRvDg_vohMnJav';
+  const view = document.getElementById('portalView');
+  const bytes = s => Uint8Array.from(atob(s.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+
+  // Cliente: activar en este celular
+  async function enable(button) {
+    try {
+      if (!('PushManager' in window) || !('serviceWorker' in navigator)) return showToast('Instala la app en tu pantalla de inicio para activarlas', 'warn');
+      if (await Notification.requestPermission() !== 'granted') return showToast('No diste permiso para notificar', 'warn');
+      const { publicKey } = await (await fetch(URL_ + '/functions/v1/notificar')).json();
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(publicKey) });
+      const r = await (await fetch(URL_ + '/rest/v1/rpc/guardar_push', { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ...window.npCred, p_sub: sub.toJSON() }) })).json();
+      if (!r.ok) throw new Error(r.error || 'sin guardar');
+      button.textContent = '🔔 Notificaciones activadas';
+      showToast('Listo, te avisaremos aunque la app esté cerrada', 'success');
+    } catch (e) { console.error(e); showToast('No se pudieron activar. Intenta más tarde.', 'error'); }
+  }
+  new MutationObserver(() => setTimeout(() => {
+    const exit = view.querySelector('#clientExit');
+    if (!exit || view.querySelector('#pushBtn')) return;
+    const b = Object.assign(document.createElement('button'), { type: 'button', id: 'pushBtn', textContent: '🔔 Activar notificaciones', className: 'w-full py-3 rounded-xl btn-glow-orange text-sm font-semibold' });
+    b.onclick = () => enable(b);
+    exit.before(b);
+  })).observe(view, { childList: true });
+
+  // Dueño: enviar al publicar un aviso y recordar a deudores
+  async function send(title, body, ids) {
+    if (!window.npSb) return;
+    const { data, error } = await window.npSb.functions.invoke('notificar', { body: { title, body, ids } });
+    showToast(error ? 'No se enviaron las notificaciones' : `Notificaciones enviadas: ${data.sent}`, error ? 'error' : 'success');
+  }
+  const baseSave = saveGlobalNotice;
+  saveGlobalNotice = () => {
+    baseSave();
+    const m = String(state.globalNotice || '').match(/^\[\w+\|[\d-]*\|([\w,-]*)\] ([\s\S]*)$/);
+    if (m) send('Aviso de NetPulse', m[2], m[1] ? m[1].split(',') : undefined);
+  };
+  const menu = [...document.querySelectorAll('summary')].find(s => s.textContent.startsWith('Más'))?.nextElementSibling;
+  if (menu) {
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Notificar a deudores', className: 'px-3.5 py-2 rounded-xl btn-glow-slate text-xs font-semibold' });
+    b.onclick = () => {
+      if (b.textContent !== 'Toca para confirmar') { b.textContent = 'Toca para confirmar'; setTimeout(() => { b.textContent = 'Notificar a deudores'; }, 4000); return; }
+      b.textContent = 'Notificar a deudores';
+      send('Recordatorio de pago', 'Tienes un pago de internet pendiente. Abre la app para verlo.', state.clients.filter(c => overdueList(c).length).map(c => c.id));
+    };
+    menu.append(b);
+    b.addEventListener('click', e => e.stopPropagation());
+  }
+})();
+</script>
 </body>
 </html>
