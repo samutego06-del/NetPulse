@@ -294,8 +294,59 @@
   <link rel="manifest" href="manifest.webmanifest">
   <meta name="theme-color" content="#0b0a0c">
   <meta name="apple-mobile-web-app-title" content="NetPulse">
+<style>
+  /* Avisos estilo cometa */
+  .cometa { --c:#38bdf8; display:flex; align-items:center; gap:14px; padding:14px 16px; border-radius:999px 14px 14px 999px; background:linear-gradient(100deg,var(--c) 0 36px,#17151a 75%); color:#fff; font-size:14px; font-weight:600; text-shadow:0 1px 3px #000; box-shadow:0 8px 24px rgba(0,0,0,.5); animation:cometaIn .5s cubic-bezier(.22,1,.36,1); }
+  #toastContainer > .cometa { animation:cometaIn .5s cubic-bezier(.22,1,.36,1); }
+  .cometa-success { --c:#34d399; } .cometa-error { --c:#fb7185; } .cometa-warn { --c:#fbbf24; }
+  .cometa b { flex:none; min-width:16px; text-align:center; font-size:20px; color:#0b0a0c; text-shadow:none; animation:cometaPop .4s .25s both; }
+  .cometa span { min-width:0; overflow-wrap:anywhere; }
+  @keyframes cometaIn { from { opacity:0; transform:translateX(40px); } }
+  @keyframes cometaPop { from { transform:scale(0); } }
+  @media (prefers-reduced-motion:reduce) { #toastContainer > .cometa, .cometa b { animation:none; } }
+</style>
+<style>
+  /* Ventanas: giro 3D */
+  @media screen {
+    [id$="Modal"] { perspective:900px; }
+    [id$="Modal"] > div { background:#17151a !important; border-top:2px solid #ffb000 !important; box-shadow:0 30px 40px -10px rgba(255,122,0,.33) !important; }
+    [id$="Modal"]:not(.hidden) > div { animation:giro3d .7s cubic-bezier(.22,1,.36,1); }
+  }
+  @keyframes giro3d { from { opacity:0; transform:rotateY(90deg); } }
+  @media (prefers-reduced-motion:reduce) { [id$="Modal"]:not(.hidden) > div { animation:none; } }
+</style>
 </head>
 <body class="selection:bg-orange-500/30 selection:text-orange-200">
+  <!-- Pantalla de carga: trazo de neón -->
+  <div id="splash" aria-hidden="true">
+    <style>
+      #splash{position:fixed;inset:0;z-index:200;display:flex;align-items:center;justify-content:center;background:#0b0a0c;animation:spOut .6s 6s forwards}
+      #splash.fuera{animation:spOut .6s ease-in-out forwards}
+      #splash .logo{position:relative;width:min(52vw,220px);aspect-ratio:1}
+      #splash .logo>*{position:absolute;inset:0;width:100%;height:100%;overflow:visible}
+      #splash path{fill:none;stroke-width:5;stroke-linejoin:round;stroke-dasharray:1;stroke-dashoffset:1;animation:spDraw 1.6s ease-in-out forwards}
+      #splash path:first-child{stroke:#e7e5e4;filter:drop-shadow(0 0 7px #fff)}
+      #splash path:last-child{stroke:#ffb000;filter:drop-shadow(0 0 8px #ff7a00)}
+      #splash svg{animation:spOut .6s 1.8s forwards}
+      #splash img{opacity:0;animation:spIn .8s 1.6s ease-out forwards}
+      @keyframes spDraw{to{stroke-dashoffset:0}}
+      @keyframes spIn{to{opacity:1;filter:drop-shadow(0 0 14px rgba(255,138,0,.4))}}
+      @keyframes spOut{to{opacity:0;visibility:hidden}}
+      @media (prefers-reduced-motion:reduce){#splash svg{display:none}#splash img{animation:none;opacity:1}}
+    </style>
+    <div class="logo"><img alt=""><svg viewBox="0 0 512 512"><path pathLength="1" d="M63 26L150 15L228 215L223 420L147 265V453H46Z"/><path pathLength="1" d="M244 4L441 88Q466 100 466 130L460 346L328 297L330 234L402 262L404 170Q404 135 370 124L314 101L304 469L231 509Z"/></svg></div>
+  </div>
+  <script>
+    (() => {
+      const s = document.getElementById('splash');
+      s.querySelector('img').src = window.LOGO;
+      const salir = () => { s.classList.add('fuera'); setTimeout(() => s.remove(), 650); };
+      const listo = () => document.readyState === 'loading' ? document.addEventListener('DOMContentLoaded', salir) : salir();
+      setTimeout(listo, 2800);
+      s.onclick = salir; // un toque la salta
+    })();
+  </script>
+
   <!-- Fondo interactivo WISP -->
   <canvas id="netPulseBgCanvas" aria-hidden="true"></canvas>
 
@@ -975,8 +1026,9 @@
       const container = document.getElementById('toastContainer');
       const color = type === 'success' ? 'badge-glow-emerald' : type === 'error' ? 'badge-glow-rose' : type === 'warn' ? 'badge-glow-amber' : 'badge-glow-slate';
       const el = document.createElement('div');
-      el.className = `pointer-events-auto rounded-2xl px-4 py-3 text-xs font-medium overflow-hidden relative ${color}`;
-      el.innerHTML = `<div class="relative z-10">${escapeHTML(msg)}</div><div class="toast-progress absolute bottom-0 left-0 right-0 h-0.5 bg-white/50"></div>`;
+      el.className = `pointer-events-auto cometa cometa-${type}`;
+      const icon = { success: '✓', error: '✕', warn: '!' }[type] || 'i';
+      el.innerHTML = `<b aria-hidden="true">${icon}</b><span>${escapeHTML(msg)}</span>`;
       container.appendChild(el);
       setTimeout(() => el.remove(), 3300);
     }
