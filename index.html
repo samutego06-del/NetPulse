@@ -315,6 +315,17 @@
   @keyframes giro3d { from { opacity:0; transform:rotateY(90deg); } }
   @media (prefers-reduced-motion:reduce) { [id$="Modal"]:not(.hidden) > div { animation:none; } }
 </style>
+<style>
+  /* Aviso de pago: cometa con botones */
+  #pagoBar{--c:#34d399;position:fixed;left:0;right:0;margin:auto;bottom:calc(14px + env(safe-area-inset-bottom,0px));z-index:70;box-sizing:border-box;width:min(440px,calc(100% - 20px));display:flex;flex-wrap:wrap;justify-content:center;gap:8px;padding:0 12px 12px;overflow:hidden;border-radius:18px;background:#17151a;border:1px solid #2b282d;box-shadow:0 12px 32px rgba(0,0,0,.6);color:#fff;animation:subePago .45s cubic-bezier(.22,1,.36,1)}
+  #pagoBar.pendiente{--c:#fbbf24}
+  #pagoBar > span{flex:0 0 calc(100% + 24px);box-sizing:border-box;margin:0 -12px 4px;padding:14px 16px;font-size:14px;font-weight:600;text-shadow:0 1px 3px #000;background:linear-gradient(100deg,var(--c) 0 36px,#17151a 75%)}
+  #pagoBar > span::before{content:"✓";color:#0b0a0c;text-shadow:none;font-size:18px;margin-right:18px}
+  #pagoBar.pendiente > span::before{content:"!"}
+  #pagoBar button{min-height:40px}
+  @keyframes subePago{from{opacity:0;transform:translateY(30px)}}
+  body:has(#pagoBar) #toastContainer{top:14px;bottom:auto}
+</style>
 </head>
 <body class="selection:bg-orange-500/30 selection:text-orange-200">
   <!-- Pantalla de carga: trazo de neón -->
@@ -2211,7 +2222,8 @@
     hideBar();
     const c = find(before.id);
     bar = document.createElement('div');
-    bar.className = 'no-print glass-panel rounded-2xl p-3 fixed left-1/2 -translate-x-1/2 bottom-4 z-[70] flex flex-wrap items-center justify-center gap-2 w-[92%] max-w-md text-xs';
+    bar.id = 'pagoBar';
+    bar.className = 'no-print';
     const paid = pays(c, y)[m];
     bar.innerHTML = `<span>${escapeHTML(c.name)}, ${MONTHS[m]} ${y}: ${paid ? 'pagado' : 'pendiente'}</span>${btn('undo', 'Deshacer')}${paid ? btn('tr', 'Fue transferencia') : ''}${paid ? btn('wa', 'Enviar recibo', 'btn-glow-emerald') : ''}`;
     bar.onclick = e => {
@@ -2227,6 +2239,9 @@
       }
     };
     document.body.appendChild(bar);
+    // Un solo aviso: se quita el que repite el mismo pago
+    bar.classList.toggle('pendiente', !paid);
+    document.querySelectorAll('#toastContainer > div').forEach(t => { if (t.textContent.includes(c.name)) t.remove(); });
     timer = setTimeout(hideBar, 10000);
   }
   const copy = id => JSON.parse(JSON.stringify(find(id)));
@@ -3897,6 +3912,101 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
     b.addEventListener('click', e => e.stopPropagation());
   }
 })();
+</script>
+<style>
+  /* Principios de UX */
+  #addClientModal label{display:block;font-size:11px;color:#a8a29e;font-weight:600}
+  #addClientModal label input{margin-top:4px;width:100%}
+  #addClientModal summary{cursor:pointer;font-size:12px;color:#ffb000;padding:8px 0}
+  .chips{display:flex;flex-wrap:wrap;gap:8px}
+  .chips button{min-height:36px;padding:0 14px;border-radius:99px;border:1px solid #44403c;color:#e7e5e4;font-size:12px}
+  .chips button[aria-pressed="true"]{background:#ffb000;border-color:#ffb000;color:#17151a;font-weight:700}
+  #tab-directory button{min-height:36px}
+</style>
+<script>
+  (() => {
+    const $ = id => document.getElementById(id);
+    const day = $('addDay'), price = $('addPrice'), note = $('addNote');
+    // Etiquetas visibles: cada nombre junto a su campo
+    [['addName','Nombre'],['addDay','Día de corte'],['addPrice','Tarifa mensual ($)'],['addPhone','WhatsApp']].forEach(([id, t]) => {
+      const i = $(id), l = document.createElement('label');
+      l.textContent = t; i.before(l); l.appendChild(i);
+    });
+    // Divulgación progresiva: lo opcional queda plegado
+    const more = document.createElement('details');
+    more.innerHTML = '<summary>Más opciones (nota o ubicación)</summary>';
+    note.before(more); more.appendChild(note);
+    // Reconocer en vez de recordar: tus 3 tarifas más usadas
+    const chips = document.createElement('div');
+    chips.className = 'chips';
+    day.closest('.grid').after(chips);
+    const marcar = () => chips.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.v === price.value));
+    price.addEventListener('input', marcar);
+    const base = openAddClientModal;
+    openAddClientModal = () => {
+      base();
+      const veces = {};
+      state.clients.forEach(c => veces[c.price] = (veces[c.price] || 0) + 1);
+      const top = Object.keys(veces).sort((a, b) => veces[b] - veces[a]).slice(0, 3);
+      chips.replaceChildren(...top.map(v => {
+        const b = document.createElement('button');
+        b.type = 'button'; b.dataset.v = v; b.textContent = '$' + v;
+        b.onclick = () => { price.value = v; marcar(); };
+        return b;
+      }));
+      // Efecto por defecto: hoy como día de corte y la tarifa más común
+      if (!$('addName').value) {
+        day.value = new Date().getDate();
+        if (top[0]) price.value = top[0];
+        more.open = false;
+      }
+      marcar();
+    };
+  })();
+</script>
+<!-- Aviso sin conexión -->
+<div id="offlineBar" role="status" hidden><b aria-hidden="true">↻</b><span>Reconectando… no guardes cambios</span></div>
+<style>
+  #offlineBar{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:0;right:0;margin:auto;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;z-index:100;display:flex;align-items:center;gap:10px;padding:10px 18px;border-radius:99px;background:#17151a;border:1px solid #44403c;box-shadow:0 8px 24px rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:600;animation:aparece .5s}
+  #offlineBar[hidden]{display:none}
+  #offlineBar b{font-size:20px;line-height:1;color:#fbbf24;animation:girar 1.6s linear infinite}
+  @keyframes girar{to{transform:rotate(360deg)}}
+  @keyframes aparece{from{opacity:0;transform:translateY(-12px)}}
+  @media (prefers-reduced-motion:reduce){#offlineBar,#offlineBar b{animation:none}}
+  @media print{#offlineBar{display:none}}
+</style>
+<script>
+  (() => {
+    const bar = document.getElementById('offlineBar');
+    const poner = () => { bar.hidden = navigator.onLine; };
+    addEventListener('offline', poner);
+    addEventListener('online', () => { poner(); showToast('Conexión restaurada', 'success'); });
+    poner();
+  })();
+</script>
+<!-- Botón para instalar la app -->
+<button id="installBtn" type="button" hidden>⬇ Instalar app</button>
+<style>
+  #installBtn{position:fixed;left:12px;bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:40;padding:11px 16px;border-radius:99px;border:1px solid #ffb000;background:#17151a;color:#fff;font-size:13px;font-weight:700;box-shadow:0 0 18px -4px #ff7a00}
+  #installBtn[hidden]{display:none}
+  @media print{#installBtn{display:none}}
+</style>
+<script>
+  (() => {
+    const b = document.getElementById('installBtn');
+    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return; // ya instalada
+    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
+    let aviso = null;
+    addEventListener('beforeinstallprompt', e => { e.preventDefault(); aviso = e; b.hidden = false; });
+    addEventListener('appinstalled', () => { b.hidden = true; showToast('App instalada', 'success'); });
+    if (ios) b.hidden = false;
+    b.onclick = async () => {
+      if (!aviso) return showToast('En Safari: toca Compartir y luego "Agregar a inicio"', 'info');
+      aviso.prompt();
+      await aviso.userChoice;
+      aviso = null; b.hidden = true;
+    };
+  })();
 </script>
 </body>
 </html>
