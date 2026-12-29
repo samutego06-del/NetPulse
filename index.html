@@ -326,6 +326,12 @@
   @keyframes subePago{from{opacity:0;transform:translateY(30px)}}
   body:has(#pagoBar) #toastContainer{top:14px;bottom:auto}
 </style>
+<style>
+  /* Sin repetidos */
+  #flt-multi { display:none; } /* ya está "Ver lista" en la tarjeta de adeudo */
+  #dock.on { grid-template-columns:repeat(3,1fr); }
+  @media (max-width:760px) { .solo-escritorio { display:none !important; } }
+</style>
 </head>
 <body class="selection:bg-orange-500/30 selection:text-orange-200">
   <!-- Pantalla de carga: trazo de neón -->
@@ -2309,6 +2315,7 @@
   const go = document.createElement('button');
   go.className = 'px-3.5 py-2 rounded-xl btn-glow-emerald text-xs font-semibold';
   go.textContent = 'Ruta de cobro';
+  go.classList.add('solo-escritorio');
   go.onclick = () => { skipped = []; ficha = null; route(); };
   $('monthSelect').after(go);
   const goal = document.createElement('section');
@@ -3172,6 +3179,7 @@ window.morphLoader = btn => {
   go.className = 'px-3.5 py-2 rounded-xl btn-glow-emerald text-xs font-semibold';
   $('monthSelect').after(go);
   go.onclick = () => { draw(); modal.classList.remove('hidden'); };
+  go.classList.add('solo-escritorio');
   const baseKPIs = renderKPIs;
   const count = () => { const n = debtors().filter(d => !d.sent).length; go.textContent = n ? `Recordatorios (${n})` : 'Recordatorios'; };
   renderKPIs = () => { baseKPIs(); count(); };
@@ -3215,7 +3223,7 @@ window.morphLoader = btn => {
   alert_.type = 'button';
   alert_.className = 'hidden w-full badge-glow-rose rounded-2xl p-3 text-sm font-semibold';
   alert_.onclick = () => [...document.querySelectorAll('#adminView button')].find(b => b.textContent.trim().startsWith('Tickets'))?.click();
-  $('kpiCollected').closest('section').before(alert_);
+  
   const base = renderKPIs;
   renderKPIs = () => {
     base();
@@ -3359,7 +3367,7 @@ mark.hit { background:#facc15; color:#1c1917; border-radius:3px; }
   const dock = document.createElement('nav');
   dock.id = 'dock';
   dock.setAttribute('aria-label', 'Accesos rápidos');
-  dock.innerHTML = [['inicio', '⌂', 'Inicio'], ['cobrar', '$', 'Cobrar'], ['avisos', '✉', 'Avisos'], ['mas', '☰', 'Más']]
+  dock.innerHTML = [['inicio', '⌂', 'Inicio'], ['cobrar', '$', 'Cobrar'], ['avisos', '✉', 'Avisos']]
     .map(([a, i, t]) => `<button type="button" data-go="${a}"><span aria-hidden="true">${i}</span>${t}</button>`).join('');
   document.body.append(chip, dock);
   const press = text => [...admin.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(text))?.click();
@@ -3373,7 +3381,7 @@ mark.hit { background:#facc15; color:#1c1917; border-radius:3px; }
   function refresh() {
     const inside = !admin.classList.contains('hidden');
     dock.classList.toggle('on', inside);
-    chip.hidden = !inside;
+    chip.hidden = !inside || !navigator.onLine;
     const dirty = JSON.parse(localStorage.getItem('netpulse_sync') || '{}').dirty;
     const [text, color] = !navigator.onLine ? ['Sin conexión', '#fb7185'] : dirty ? ['Pendiente de subir', '#fbbf24'] : ['Guardado en la nube', '#34d399'];
     if (chip.textContent !== text) chip.textContent = text;
@@ -3982,30 +3990,6 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
     addEventListener('offline', poner);
     addEventListener('online', () => { poner(); showToast('Conexión restaurada', 'success'); });
     poner();
-  })();
-</script>
-<!-- Botón para instalar la app -->
-<button id="installBtn" type="button" hidden>⬇ Instalar app</button>
-<style>
-  #installBtn{position:fixed;left:12px;bottom:calc(90px + env(safe-area-inset-bottom,0px));z-index:40;padding:11px 16px;border-radius:99px;border:1px solid #ffb000;background:#17151a;color:#fff;font-size:13px;font-weight:700;box-shadow:0 0 18px -4px #ff7a00}
-  #installBtn[hidden]{display:none}
-  @media print{#installBtn{display:none}}
-</style>
-<script>
-  (() => {
-    const b = document.getElementById('installBtn');
-    if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) return; // ya instalada
-    const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
-    let aviso = null;
-    addEventListener('beforeinstallprompt', e => { e.preventDefault(); aviso = e; b.hidden = false; });
-    addEventListener('appinstalled', () => { b.hidden = true; showToast('App instalada', 'success'); });
-    if (ios) b.hidden = false;
-    b.onclick = async () => {
-      if (!aviso) return showToast('En Safari: toca Compartir y luego "Agregar a inicio"', 'info');
-      aviso.prompt();
-      await aviso.userChoice;
-      aviso = null; b.hidden = true;
-    };
   })();
 </script>
 </body>
