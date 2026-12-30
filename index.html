@@ -2500,6 +2500,51 @@ document.addEventListener('input', e => {
   const setMeta = m => localStorage.setItem(KEY, JSON.stringify(m));
   let user = null, queue = Promise.resolve();
 
+  // Unir cambios: base = último sincronizado, mio = este equipo, nube = servidor
+  const igual = (a, b) => a === b || (!!a && !!b && typeof a === 'object' && typeof b === 'object' && Array.isArray(a) === Array.isArray(b)
+    && Object.keys(a).length === Object.keys(b).length && Object.keys(a).every(k => k in b && igual(a[k], b[k])));
+  const esObj = v => !!v && typeof v === 'object' && !Array.isArray(v);
+  const conIds = v => Array.isArray(v) && v.every(x => esObj(x) && x.id != null);
+  function unirDatos(base, mio, nube, choques) {
+    if (igual(mio, base)) return nube;
+    if (igual(nube, base) || igual(mio, nube)) return mio;
+    if (mio === undefined) return nube; // borrado aquí pero cambiado allá: se conserva
+    if (nube === undefined) return mio;
+    if (conIds(mio) && conIds(nube)) return unirListas(conIds(base) ? base : [], mio, nube, choques);
+    if (Array.isArray(mio) && Array.isArray(nube) && mio.length === nube.length)
+      return mio.map((v, i) => unirDatos(base?.[i], v, nube[i], choques));
+    if (esObj(mio) && esObj(nube)) {
+      const r = {};
+      for (const k of new Set([...Object.keys(nube), ...Object.keys(mio)])) {
+        const v = unirDatos(base?.[k], mio[k], nube[k], choques);
+        if (v !== undefined) r[k] = v;
+      }
+      return r;
+    }
+    choques.n++; // mismo dato cambiado en los dos lados: gana este equipo
+    return mio;
+  }
+  function unirListas(base, mio, nube, choques) {
+    const mapa = l => new Map(l.map(x => [String(x.id), x]));
+    const B = mapa(base), M = mapa(mio), N = mapa(nube), r = [], nuevos = [];
+    for (const id of new Set([...N.keys(), ...M.keys()])) {
+      const b = B.get(id), m = M.get(id), n = N.get(id);
+      // Dos altas distintas con el mismo ID: se conservan ambas
+      if (!b && m && n && !igual(m, n) && (m.name !== n.name || m.desc !== n.desc)) { r.push(n); nuevos.push(m); continue; }
+      const v = unirDatos(b, m, n, choques);
+      if (v !== undefined) r.push(v);
+    }
+    for (const m of nuevos) {
+      const usados = new Set(r.map(x => String(x.id)));
+      let i = 2; while (usados.has(`${m.id}-${i}`)) i++;
+      r.push({ ...m, id: `${m.id}-${i}` });
+    }
+    return r;
+  }
+
+  const BASE = 'netpulse_base';
+  const setBase = d => { try { localStorage.setItem(BASE, JSON.stringify(d)); } catch (e) { localStorage.removeItem(BASE); } };
+
   const localSave = saveState;
   saveState = () => {
     localSave();
@@ -2511,6 +2556,7 @@ document.addEventListener('input', e => {
   function useCloud(row) {
     state = row.data;
     localSave();
+    setBase(row.data);
     setMeta({ at: row.updated_at, dirty: false, uid: user.id });
     renderAll();
   }
@@ -2520,23 +2566,42 @@ document.addEventListener('input', e => {
     return data;
   }
   // Solo actualiza si nadie más guardó desde la última sincronización
-  async function push() {
-    const at = meta().at, body = { data: state, updated_at: new Date().toISOString() };
+  async function push(vez = 0) {
+    const at = meta().at, enviado = JSON.parse(JSON.stringify(state)), body = { data: enviado, updated_at: new Date().toISOString() };
     const q = at ? sb.from('netpulse_data').update(body).eq('user_id', user.id).eq('updated_at', at) : sb.from('netpulse_data').insert(body);
     const { data, error } = await q.select('updated_at');
     if (error) throw error;
     if (!data.length) {
-      localStorage.setItem('netpulse_cambio_no_subido', JSON.stringify(state));
-      useCloud(await fetchRow());
-      return showToast('Otro equipo guardó antes. Se cargaron sus datos; repite tu último cambio.', 'error');
+      if (vez >= 3) throw new Error('No se pudo unir con la nube');
+      return unir(await fetchRow(), vez + 1);
     }
+    setBase(enviado);
     setMeta({ at: data[0].updated_at, dirty: false, uid: user.id });
     window.npNotify?.();
   }
+  // Otro equipo (o un cliente) guardó antes: se juntan los dos cambios
+  async function unir(row, vez = 0) {
+    const base = JSON.parse(localStorage.getItem(BASE) || 'null');
+    if (!base) {
+      localStorage.setItem('netpulse_cambio_no_subido', JSON.stringify(state));
+      useCloud(row);
+      return showToast('Se cargó la nube. Revisa y repite tu último cambio.', 'error');
+    }
+    const choques = { n: 0 };
+    const junto = unirDatos(base, JSON.parse(JSON.stringify(state)), row.data, choques);
+    if (choques.n) localStorage.setItem('netpulse_antes_de_nube', JSON.stringify(row.data));
+    state = junto;
+    localSave();
+    setBase(row.data);
+    setMeta({ at: row.updated_at, dirty: true, uid: user.id });
+    renderAll();
+    await push(vez);
+    showToast(choques.n ? 'Cambios unidos. Revisa los pagos: hubo datos cambiados en ambos lados.' : 'Cambios unidos con la nube', choques.n ? 'warn' : 'success');
+  }
   async function sync() {
     const row = await fetchRow(), m = meta();
-    if (row && m.dirty && m.at === row.updated_at) return push();
-    if (row && m.at === row.updated_at && !m.dirty) return;
+    if (row && m.at === row.updated_at) { setBase(row.data); return m.dirty ? push() : undefined; }
+    if (row && m.at && m.dirty) return unir(row);
     if (row) {
       if (!m.at && state.clients.length) localStorage.setItem('netpulse_antes_de_nube', JSON.stringify(state));
       return useCloud(row);
@@ -2597,6 +2662,7 @@ document.addEventListener('input', e => {
     if (wasIn && !meta().dirty) {
       localStorage.removeItem(STORAGE_KEY);
       localStorage.removeItem(KEY);
+      localStorage.removeItem(BASE);
       state = { clients: [], expenses: [], tickets: [], globalNotice: '' };
       ['directoryTableBody', 'annualBody'].forEach(id => { const el = $(id); if (el) el.innerHTML = ''; });
     }
@@ -2835,7 +2901,6 @@ document.addEventListener('input', e => {
         view.querySelectorAll('details').forEach(d => { if (open.includes(d.querySelector('summary').textContent)) d.open = true; });
         window.scrollTo(0, top);
       }, 50);
-      showToast('Tu cuenta se actualizó', 'info');
     } catch (x) { console.error(x); }
     finally { busy = false; }
   }
@@ -3123,8 +3188,10 @@ window.morphLoader = btn => {
       const full = !local ? '' : lada === '52' ? local : lada + local;
       const ok = !local || (lada === '52' ? local.length === 10 : local.length >= 7 && full.length > 10 && full.length <= 15);
       if (!ok) { e.preventDefault(); return showToast('Revisa el número y su lada', 'warn'); }
+      const antes = input.value;
       input.value = full;
       base(e);
+      if (input.value === full) input.value = antes;
     };
   });
 
@@ -3990,6 +4057,41 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
     addEventListener('offline', poner);
     addEventListener('online', () => { poner(); showToast('Conexión restaurada', 'success'); });
     poner();
+  })();
+</script>
+<script>
+  // Vista previa del WhatsApp y limpieza al pegar
+  (() => {
+    const $ = id => document.getElementById(id);
+    ['add', 'edit'].forEach(x => {
+      const input = $(x + 'Phone'), lada = $(x + 'Lada');
+      const vista = document.createElement('p');
+      vista.setAttribute('aria-live', 'polite');
+      vista.style.cssText = 'font-size:12px;margin:4px 0;min-height:16px';
+      (input.closest('label') || input).after(vista);
+      const ver = () => {
+        const d = input.value.replace(/\D/g, ''), l = lada.value;
+        let error = '';
+        if (d && l === '52' && d.length !== 10) error = d.length < 10 ? `Faltan ${10 - d.length} dígitos` : `Sobran ${d.length - 10} dígitos (no repitas el 52)`;
+        else if (d && l !== '52' && (d.length < 7 || (l + d).length <= 10 || (l + d).length > 15)) error = 'Revisa el número y la lada';
+        const bonito = d.length === 10 ? d.replace(/(\d{3})(\d{3})(\d{4})/, '$1 $2 $3') : d;
+        vista.textContent = !d ? '' : error || `✓ Se enviará a +${l ? l + ' ' : ''}${bonito}`;
+        vista.style.color = error ? '#fb7185' : '#34d399';
+      };
+      input.addEventListener('input', ver);
+      lada.addEventListener('change', ver);
+      // Antes, pegar "+52 294 137 4699" cortaba el último dígito
+      input.addEventListener('paste', e => {
+        e.preventDefault();
+        let d = e.clipboardData.getData('text').replace(/\D/g, '');
+        const l = lada.value;
+        if (l === '52' && d.length === 13 && d.startsWith('521')) d = d.slice(3);
+        else if (l && d.length > 10 && d.startsWith(l)) d = d.slice(l.length);
+        input.value = d.slice(0, 15);
+        ver();
+      });
+      new MutationObserver(ver).observe($(x + 'ClientModal'), { attributes: true, attributeFilter: ['class'] });
+    });
   })();
 </script>
 </body>
