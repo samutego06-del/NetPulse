@@ -3477,8 +3477,14 @@ mark.hit { background:#facc15; color:#1c1917; border-radius:3px; }
   const dock = document.createElement('nav');
   dock.id = 'dock';
   dock.setAttribute('aria-label', 'Accesos rápidos');
-  dock.innerHTML = [['inicio', '⌂', 'Inicio'], ['cobrar', '$', 'Cobrar'], ['avisos', '✉', 'Avisos']]
-    .map(([a, i, t]) => `<button type="button" data-go="${a}"><span aria-hidden="true">${i}</span>${t}</button>`).join('');
+  dock.innerHTML = [['inicio', 'M3 11l9-7 9 7M5 10v10h14V10M10 20v-6h4v6', 'Inicio'], ['cobrar', 'M3 7h18v10H3zM12 9.5a2.5 2.5 0 100 5 2.5 2.5 0 000-5zM6 12h.01M18 12h.01', 'Cobrar'], ['avisos', 'M6 9a6 6 0 0112 0c0 6 2 7 2 7H4s2-1 2-7M10 20a2 2 0 004 0', 'Avisos']]
+    .map(([a, d, t], n) => `<button type="button" data-go="${a}" class="${n ? '' : 'activo'}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${d}"/></svg>${t}</button>`).join('');
+  // La línea naranja sigue al botón elegido y vuelve a Inicio al cerrar la ventana
+  const marcar = n => { dock.style.setProperty('--i', n); [...dock.children].forEach((b, j) => b.classList.toggle('activo', j === n)); };
+  dock.addEventListener('click', e => { const b = e.target.closest('button'); if (b) marcar([...dock.children].indexOf(b)); });
+  new MutationObserver(m => {
+    if (m.some(x => x.target.id?.endsWith('Modal') && x.target.classList.contains('hidden'))) marcar(0);
+  }).observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class'] });
   document.body.append(chip, dock);
   const press = text => [...admin.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(text))?.click();
   dock.onclick = e => {
@@ -4158,6 +4164,15 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
     #adminView, #portalView { font-size:14px; }
     .chips button { padding:0 10px; }
   }
+</style>
+<style>
+  /* Barra inferior: línea fina */
+  body #dock.on { gap:0; padding:0 0 env(safe-area-inset-bottom,0px); background:#121114; border-top:1px solid #232127; }
+  #dock::before { content:""; position:absolute; top:-1px; left:0; width:33.333%; height:2px; background:linear-gradient(90deg,transparent,#ffb000,transparent); transform:translateX(calc(var(--i,0) * 100%)); transition:transform .5s cubic-bezier(.22,1,.36,1); }
+  body #dock button { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:5px; min-height:60px; border-radius:0; font-size:11px; font-weight:500; letter-spacing:.03em; color:#a8a29e; background:none; transition:color .3s; }
+  body #dock button.activo { color:#fff; }
+  #dock svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+  #dock button.activo svg { stroke:#ffb000; }
 </style>
 </body>
 </html>
