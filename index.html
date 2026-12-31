@@ -2409,6 +2409,49 @@
   cj.onclick = caja;
   go.after(cj);
 
+  // Apartado de suspendidos
+  const sm = document.createElement('div');
+  sm.id = 'suspModal';
+  sm.className = 'hidden fixed inset-0 z-50 flex items-center justify-center p-4 bg-black/80';
+  sm.innerHTML = `<div class="glass-panel rounded-2xl p-4 w-full max-w-md space-y-3 flex flex-col" style="max-height:85vh">
+    <div class="flex justify-between items-center"><h3 class="font-bold text-white">Suspender usuarios</h3><button type="button" data-x class="px-3 py-2 rounded-xl btn-glow-slate text-xs">Cerrar</button></div>
+    <input type="search" aria-label="Buscar cliente" placeholder="Buscar por nombre o ID" class="w-full rounded-xl bg-stone-950 border border-white/10 px-3 py-2.5 text-sm text-white">
+    <p data-n class="text-xs text-amber-300"></p>
+    <div data-l class="space-y-2 overflow-y-auto"></div></div>`;
+  document.body.appendChild(sm);
+  const busca = sm.querySelector('input'), lista = sm.querySelector('[data-l]');
+  const fuera = c => (c.pauses || []).some(p => p[1] == null);
+  const pintar = () => {
+    const q = busca.value.trim().toLowerCase();
+    const todos = [...state.clients].sort((a, b) => fuera(b) - fuera(a) || a.name.localeCompare(b.name));
+    sm.querySelector('[data-n]').textContent = `Suspendidos: ${state.clients.filter(fuera).length}`;
+    lista.innerHTML = todos.filter(c => (c.name + ' ' + c.id).toLowerCase().includes(q)).map(c => `
+      <div class="flex items-center justify-between gap-3 text-sm text-white">
+        <span>${escapeHTML(c.name)}<br><small class="${fuera(c) ? 'text-amber-300' : 'text-stone-400'}">${escapeHTML(c.id)} · ${fuera(c) ? 'Suspendido' : 'Activo'}${overdueList(c).length ? ' · Debe ' + overdueList(c).length + ' mes(es)' : ''}</small></span>
+        <button type="button" data-id="${escapeHTML(c.id)}" class="px-3 py-2 rounded-xl text-xs font-semibold ${fuera(c) ? 'btn-glow-emerald' : 'btn-glow-slate'}">${fuera(c) ? 'Reactivar' : 'Suspender'}</button>
+      </div>`).join('') || '<p class="text-xs text-stone-400">Sin resultados</p>';
+  };
+  busca.oninput = pintar;
+  sm.onclick = e => {
+    if (e.target === sm || e.target.closest('[data-x]')) return sm.classList.add('hidden');
+    const b = e.target.closest('[data-id]');
+    if (!b) return;
+    const c = state.clients.find(k => k.id === b.dataset.id);
+    // Suspender pide un segundo toque
+    if (!fuera(c) && b.textContent !== '¿Confirmar?') {
+      b.textContent = '¿Confirmar?';
+      return setTimeout(() => { if (b.isConnected) b.textContent = 'Suspender'; }, 4000);
+    }
+    suspender(c);
+    pintar();
+  };
+  const sus = document.createElement('button');
+  sus.type = 'button';
+  sus.className = cj.className;
+  sus.textContent = 'Suspendidos';
+  sus.onclick = () => { busca.value = ''; pintar(); sm.classList.remove('hidden'); };
+  cj.after(sus);
+
   // Recordatorio de respaldo (cada 3 días)
   const note = document.createElement('div');
   note.className = 'hidden badge-glow-amber rounded-2xl p-3 text-xs flex items-center justify-between gap-3';
@@ -3780,7 +3823,7 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
   menu.innerHTML = '<summary class="px-3.5 py-2 rounded-xl btn-glow-slate text-xs font-semibold cursor-pointer list-none text-center">Más ▾</summary><div class="absolute right-0 mt-2 z-40 w-56 glass-panel rounded-2xl p-2 grid gap-2" style="background:#1a1714"></div>';
   const items = menu.lastElementChild;
   const head = $('monthSelect').parentElement;
-  [...head.querySelectorAll(':scope > button')].filter(b => /^(Recordatorios|Enviar accesos|Corte de caja)/.test(b.textContent.trim())).forEach(b => items.append(b));
+  [...head.querySelectorAll(':scope > button')].filter(b => /^(Recordatorios|Enviar accesos|Corte de caja|Suspendidos)/.test(b.textContent.trim())).forEach(b => items.append(b));
   [['Resumen del mes', summary], ['Zonas', zones], ['Copias automáticas', backups]].forEach(([label, run]) => {
     const b = Object.assign(document.createElement('button'), { type: 'button', textContent: label, className: 'px-3.5 py-2 rounded-xl btn-glow-slate text-xs font-semibold' });
     b.onclick = run;
