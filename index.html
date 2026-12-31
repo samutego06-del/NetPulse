@@ -3967,7 +3967,12 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
   async function send(title, body, ids) {
     if (!window.npSb) return;
     const { data, error } = await window.npSb.functions.invoke('notificar', { body: { title, body, ids } });
-    showToast(error ? 'No se enviaron las notificaciones' : `Notificaciones enviadas: ${data.sent}`, error ? 'error' : 'success');
+    if (!error) return showToast(`Notificaciones enviadas: ${data.sent}`, 'success');
+    // Mostrar el motivo que devuelve la función
+    const r = error.context;
+    const detalle = r?.text ? `${r.status}: ${(await r.text().catch(() => '')).slice(0, 200)}` : error.message;
+    console.error('notificar', detalle);
+    alert('No se enviaron las notificaciones.\n\nMotivo ' + detalle);
   }
   const baseSave = saveGlobalNotice;
   saveGlobalNotice = () => {
