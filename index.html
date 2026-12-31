@@ -4088,14 +4088,15 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
   })();
 </script>
 <!-- Aviso sin conexión -->
-<div id="offlineBar" role="status" hidden><b aria-hidden="true">↻</b><span>Reconectando… no guardes cambios</span></div>
+<div id="offlineBar" role="status" hidden><span>Se fue el internet</span><small>Espera para hacer cambios.</small></div>
 <style>
-  #offlineBar{position:fixed;top:calc(10px + env(safe-area-inset-top,0px));left:0;right:0;margin:auto;width:max-content;max-width:calc(100% - 24px);box-sizing:border-box;z-index:100;display:flex;align-items:center;gap:10px;padding:10px 18px;border-radius:99px;background:#17151a;border:1px solid #44403c;box-shadow:0 8px 24px rgba(0,0,0,.6);color:#fff;font-size:13px;font-weight:600;animation:aparece .5s}
+  #offlineBar{position:fixed;left:0;right:0;bottom:0;margin:auto;max-width:520px;z-index:100;display:flex;flex-direction:column;gap:4px;text-align:center;padding:20px 20px calc(20px + env(safe-area-inset-bottom,0px));border-radius:24px 24px 0 0;background:#17151a;border-top:2px solid #fbbf24;box-shadow:0 -10px 30px rgba(0,0,0,.6);color:#fff;font-size:15px;font-weight:700;animation:subeHoja .5s cubic-bezier(.22,1,.36,1)}
   #offlineBar[hidden]{display:none}
-  #offlineBar b{font-size:20px;line-height:1;color:#fbbf24;animation:girar 1.6s linear infinite}
-  @keyframes girar{to{transform:rotate(360deg)}}
-  @keyframes aparece{from{opacity:0;transform:translateY(-12px)}}
-  @media (prefers-reduced-motion:reduce){#offlineBar,#offlineBar b{animation:none}}
+  #offlineBar small{color:#a8a29e;font-size:13px;font-weight:400}
+  /* En celular queda arriba de la barra inferior */
+  @media (max-width:760px){body:has(#dock.on) #offlineBar{bottom:calc(68px + env(safe-area-inset-bottom,0px));padding-bottom:16px}}
+  @keyframes subeHoja{from{transform:translateY(100%)}}
+  @media (prefers-reduced-motion:reduce){#offlineBar{animation:none}}
   @media print{#offlineBar{display:none}}
 </style>
 <script>
@@ -4142,5 +4143,21 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
     });
   })();
 </script>
+<style>
+  /* Medidas para celular */
+  @media screen and (max-width:760px) {
+    html, body { overflow-x:hidden; }
+    input:not([type=checkbox]):not([type=radio]):not([type=range]), select, textarea { font-size:16px !important; min-height:44px; }
+    #adminView button, #portalView button, [id$="Modal"] button, [id$="Modal"] a { min-height:44px; }
+    [id$="Modal"] { padding:10px !important; }
+    [id$="Modal"] > div { width:100%; max-height:88vh; max-height:88dvh; overflow-y:auto; overscroll-behavior:contain; }
+    #adminView h3, #portalView h3 { overflow-wrap:anywhere; }
+    body #dock.on { grid-template-columns:repeat(3,1fr); }
+  }
+  @media screen and (max-width:380px) {
+    #adminView, #portalView { font-size:14px; }
+    .chips button { padding:0 10px; }
+  }
+</style>
 </body>
 </html>
