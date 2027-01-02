@@ -4295,5 +4295,17 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
     body #dock button { min-height:54px; }
   }
 </style>
+<style>
+  /* Hoja Anual compacta en celular: caben unos 6 meses */
+  @media screen and (max-width:760px) {
+    #annualWrap table { min-width:0 !important; width:max-content !important; }
+    #annualWrap th, #annualWrap td { padding:3px 2px !important; font-size:11px; }
+    #annualWrap th:first-child, #annualWrap td:first-child { width:112px; min-width:112px; max-width:112px; padding-left:6px !important; white-space:normal !important; line-height:1.2; font-size:12px; }
+    #annualWrap td:first-child * { white-space:normal !important; min-width:0; }
+    #adminView #annualBody button { width:32px !important; min-width:32px !important; height:32px !important; min-height:32px !important; padding:0 !important; border-radius:8px !important; }
+    #adminView #annualBody td:first-child button { width:24px !important; min-width:24px !important; height:32px !important; flex:none; }
+    #annualBody td:first-child > div { gap:6px !important; }
+  }
+</style>
 </body>
 </html>
