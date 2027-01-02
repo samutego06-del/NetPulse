@@ -3100,7 +3100,7 @@ document.addEventListener('input', e => {
   // Vibración corta al tocar (click: no se dispara al deslizar)
   document.addEventListener('click', e => { if (e.target.closest('button, summary, [role="button"]')) vibrar(12); }, true);
 
-  // Contenido extra del inicio y ajuste de vibración
+  // Contenido extra del inicio 
   const home = $('roleGateView').firstElementChild;
   const extra = document.createElement('div');
   extra.className = 'mt-8 space-y-3 text-left';
@@ -4205,5 +4205,35 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
   #dock svg { width:22px; height:22px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
   #dock button.activo svg { stroke:#ffb000; }
 </style>
+<script>
+  // Saludo según la hora y ayuda para el NIP
+  (() => {
+    const $ = id => document.getElementById(id);
+    const texto = [...$('roleGateView').querySelectorAll('p')].find(p => p.textContent.includes('Consulta tu pago'));
+    const hola = document.createElement('p');
+    hola.className = 'text-lg font-bold text-orange-300';
+    texto?.before(hola);
+    const saludar = () => {
+      const h = new Date().getHours();
+      hola.textContent = h >= 5 && h < 12 ? '¡Buenos días!' : h >= 12 && h < 19 ? '¡Buenas tardes!' : '¡Buenas noches!';
+    };
+    saludar();
+    document.addEventListener('visibilitychange', saludar);
+
+    const olvido = document.createElement('a');
+    olvido.target = '_blank';
+    olvido.rel = 'noopener';
+    olvido.className = 'block text-center py-2 text-xs text-emerald-300 underline';
+    olvido.textContent = '¿Olvidaste tu NIP?';
+    // El mensaje lleva el ID que esté escrito, si hay uno
+    const armar = () => {
+      const id = $('clientIdInput').value.trim().toUpperCase();
+      olvido.href = 'https://wa.me/522941374699?text=' + encodeURIComponent('Hola, olvidé mi NIP del Portal NetPulse.' + (id ? ' Mi ID es ' + id + '.' : ''));
+    };
+    armar();
+    olvido.addEventListener('click', armar);
+    $('clientLoginBtn').after(olvido);
+  })();
+</script>
 </body>
 </html>
