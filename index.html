@@ -340,6 +340,9 @@
   @keyframes llenar { from { --llenado:0deg; } }
   @media (prefers-reduced-motion:reduce) { .anillo { animation:none; } }
 </style>
+<style>
+  #portalView #pushBtn { min-height:34px; height:34px; padding-top:0; padding-bottom:0; }
+</style>
 </head>
 <body class="selection:bg-orange-500/30 selection:text-orange-200">
   <!-- Pantalla de carga: trazo de neón -->
@@ -4035,7 +4038,7 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
   new MutationObserver(() => setTimeout(() => {
     const exit = view.querySelector('#clientExit');
     if (!exit || view.querySelector('#pushBtn')) return;
-    const b = Object.assign(document.createElement('button'), { type: 'button', id: 'pushBtn', textContent: '🔔 Activar notificaciones', className: 'w-full py-3 rounded-xl btn-glow-orange text-sm font-semibold' });
+    const b = Object.assign(document.createElement('button'), { type: 'button', id: 'pushBtn', textContent: '🔔 Activar notificaciones', className: 'block mx-auto px-4 rounded-full btn-glow-slate text-xs font-semibold' });
     b.onclick = () => enable(b);
     exit.before(b);
   })).observe(view, { childList: true });
