@@ -1480,7 +1480,9 @@
         const isPendingVerify = !!pendingOf(c, viewYear, currentMonthIndex);
         const review = Object.entries(c.pendingVerify || {}).map(([k, v]) => {
           const [y, m] = parseKey(k);
-          return `<div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-sky-200">${MONTHS_SHORT[m]} ${y}, folio ${escapeHTML(v.folio)}
+          return `<div class="flex items-center gap-1.5 mt-1.5 text-[11px] text-sky-200">${MONTHS_SHORT[m]} ${y}, ${v.folio === 'ADJUNTO'
+              ? `<button onclick="verComprobante('${escapeHTML(c.id)}', ${m}, ${y})" class="px-3 py-2 rounded-lg btn-glow-orange font-semibold">📎 Ver foto</button>`
+              : `folio ${escapeHTML(v.folio)}`}
             <button onclick="approvePendingVerify('${escapeHTML(c.id)}', ${m}, ${y})" class="px-2 py-1 rounded-lg btn-glow-sky font-semibold">Aprobar</button>
             <button onclick="rejectPending('${escapeHTML(c.id)}', ${m}, ${y})" class="px-2 py-1 rounded-lg btn-glow-rose font-semibold">Rechazar</button></div>`;
         }).join('');
