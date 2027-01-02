@@ -3563,7 +3563,10 @@ mark.hit { background:#facc15; color:#1c1917; border-radius:3px; }
     }
 
     const help = el('div', 'glass-panel rounded-3xl pv-help');
-    help.append(...others, ...(report ? [report] : []), ...(whatsapp ? [whatsapp] : []));
+    // Primero lo de fallas (guía, reportar, seguimiento) y al final el NIP
+    const guia = others.find(d => d.querySelector('[data-falla]'));
+    const nip = others.find(d => d.querySelector('#nipForm'));
+    help.append(...[guia, report, ...others.filter(d => d !== guia && d !== nip), nip, whatsapp].filter(Boolean));
     help.querySelectorAll('details').forEach(d => d.classList.remove('glass-panel', 'rounded-3xl', 'p-5'));
     if (notice) {
       notice.className = 'badge-glow-amber rounded-2xl p-4 text-sm';
