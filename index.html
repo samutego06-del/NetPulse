@@ -4260,5 +4260,15 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
     menu.append(b);
   })();
 </script>
+<style>
+  /* Ventanas en celular: pegadas abajo, a todo lo ancho y con el botón siempre a la mano */
+  @media screen and (max-width:760px) {
+    [id$="Modal"]:not(#photoModal) { align-items:flex-end !important; padding:0 !important; }
+    [id$="Modal"]:not(#photoModal) > div { width:100% !important; max-width:100% !important; max-height:92vh !important; max-height:92dvh !important; margin:0 !important; overflow-y:auto; border-radius:22px 22px 0 0 !important; padding:16px 16px calc(16px + env(safe-area-inset-bottom,0px)) !important; }
+    [id$="Modal"] form button[type="submit"] { position:sticky; bottom:0; z-index:2; width:100%; min-height:48px; }
+    [id$="Modal"] input:not([type=checkbox]):not([type=radio]), [id$="Modal"] select, [id$="Modal"] textarea { width:100%; min-width:0; }
+    [id$="Modal"] table { display:block; overflow-x:auto; }
+  }
+</style>
 </body>
 </html>
