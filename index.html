@@ -2832,7 +2832,7 @@ document.addEventListener('input', e => {
         <p>CLABE<br><b class="text-lg font-mono">${CLABE}</b><br>Samuel Tegoma Ambrosio · STP<br>Concepto: ${esc(concept)}</p>
         <div class="flex flex-wrap gap-2">${copyBtn('Copiar CLABE', CLABE)}${copyBtn('Copiar monto', open[0].rest)}${copyBtn('Copiar concepto', esc(concept))}</div>
         ${step(2, 'Transfiere desde tu banco')}
-        ${step(3, 'Envía tu folio')}
+        ${step(3, 'Envía tu comprobante')}
         <p class="text-stone-400">La clave de rastreo o folio aparece en el comprobante de tu banco.</p>
         <form id="payForm" class="space-y-2"><select id="payMonth" class="${field}">${open.map(x => `<option value="${x.y},${x.m}" data-rest="${x.rest}">${x.label}, ${fmtMoney(x.rest)}</option>`).join('')}</select>
           <button class="w-full py-3 rounded-xl btn-glow-emerald font-semibold">Enviar comprobante</button></form>
@@ -3107,7 +3107,7 @@ document.addEventListener('input', e => {
   const extra = document.createElement('div');
   extra.className = 'mt-8 space-y-3 text-left';
   extra.innerHTML = '<p class="font-bold text-white text-center">¿Cómo pago mi internet?</p>' +
-    [['Entra al Portal Cliente', 'Usa tu ID y tu NIP.'], ['Haz tu transferencia', 'Copia la CLABE y el monto con un toque.'], ['Envía tu folio', 'Queda en revisión hasta que se apruebe.']]
+    [['Entra al Portal Cliente', 'Usa tu ID y tu NIP.'], ['Haz tu transferencia', 'Copia la CLABE y el monto con un toque.'], ['Envía tu comprobante', 'Queda en revisión hasta que se apruebe.']]
       .map(([t, d], i) => `<div class="glass-panel rounded-2xl p-4 flex gap-3 items-center"><span class="w-9 h-9 shrink-0 rounded-full btn-glow-orange flex items-center justify-center font-bold">${i + 1}</span><span><b class="block text-sm text-white">${t}</b><span class="text-xs text-stone-400">${d}</span></span></div>`).join('') +
     '<a class="block text-center py-3 rounded-xl btn-glow-emerald text-sm font-semibold" target="_blank" rel="noopener" href="https://wa.me/522941374699?text=Hola%2C%20necesito%20informaci%C3%B3n.">Escríbenos por WhatsApp</a>';
   home.appendChild(extra);
@@ -3531,6 +3531,7 @@ mark.hit { background:#facc15; color:#1c1917; border-radius:3px; }
     const dirty = JSON.parse(localStorage.getItem('netpulse_sync') || '{}').dirty;
     const [text, color] = !navigator.onLine ? ['Sin conexión', '#fb7185'] : dirty ? ['Pendiente de subir', '#fbbf24'] : ['Guardado en la nube', '#34d399'];
     if (chip.textContent !== text) chip.textContent = text;
+    chip.classList.toggle('ok', text.startsWith('Guardado'));
     chip.style.setProperty('--n', color);
   }
   new MutationObserver(refresh).observe(admin, { attributes: true, attributeFilter: ['class'] });
@@ -4268,6 +4269,30 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
     [id$="Modal"] form button[type="submit"] { position:sticky; bottom:0; z-index:2; width:100%; min-height:48px; }
     [id$="Modal"] input:not([type=checkbox]):not([type=radio]), [id$="Modal"] select, [id$="Modal"] textarea { width:100%; min-width:0; }
     [id$="Modal"] table { display:block; overflow-x:auto; }
+  }
+</style>
+<style>
+  /* Correcciones para celular */
+  #syncChip.ok { animation:chipFuera .4s 2.5s forwards; }
+  @keyframes chipFuera { to { opacity:0; visibility:hidden; } }
+  @media screen and (max-width:760px) {
+    /* Menú "Más": se abre hacia la derecha para no cortarse */
+    #adminView summary + div { left:0 !important; right:auto !important; width:min(260px, calc(100vw - 48px)) !important; max-height:60dvh; overflow-y:auto; }
+    /* Tarjetas de cliente más bajas */
+    #directoryTableBody tr { grid-template-columns:auto 1fr auto; align-items:center; padding:8px 2px; }
+    #directoryTableBody td { padding:3px 10px !important; }
+    #directoryTableBody td:nth-child(2) { grid-area:2 / 1; }
+    #directoryTableBody td:nth-child(3) { grid-area:2 / 3; }
+    #directoryTableBody td:nth-child(4) { grid-area:2 / 2; }
+    #directoryTableBody td:nth-child(4):has(button) { grid-area:3 / 1 / auto / -1; }
+    #directoryTableBody td:last-child { grid-column:1 / -1; }
+    #adminView #directoryTableBody td:last-child > div > * { min-height:40px; }
+    /* Filtros en una sola fila */
+    :has(> #flt-all) { flex-wrap:nowrap !important; overflow-x:auto; scrollbar-width:none; }
+    #flt-all, #flt-due, #flt-verify { flex:none; white-space:nowrap; }
+    /* Barra de abajo sin tanto hueco */
+    body #dock.on { padding-bottom:max(0px, calc(env(safe-area-inset-bottom, 0px) - 14px)); }
+    body #dock button { min-height:54px; }
   }
 </style>
 </body>
