@@ -4235,5 +4235,28 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
     $('clientLoginBtn').after(olvido);
   })();
 </script>
+<script>
+  // Dueño: recibir en este celular el aviso de comprobantes nuevos
+  (() => {
+    const menu = [...document.querySelectorAll('summary')].find(x => x.textContent.startsWith('Más'))?.nextElementSibling;
+    if (!menu) return;
+    const URL_ = 'https://tkvewknntkgydfikunxu.supabase.co';
+    const bytes = t => Uint8Array.from(atob(t.replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
+    const b = Object.assign(document.createElement('button'), { type: 'button', textContent: 'Avisarme de comprobantes', className: 'px-3.5 py-2 rounded-xl btn-glow-slate text-xs font-semibold' });
+    b.onclick = async () => {
+      try {
+        if (!('PushManager' in window) || !('serviceWorker' in navigator)) return showToast('Instala la app en tu pantalla de inicio', 'warn');
+        if (await Notification.requestPermission() !== 'granted') return showToast('No diste permiso para notificar', 'warn');
+        const { publicKey } = await (await fetch(URL_ + '/functions/v1/notificar')).json();
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytes(publicKey) });
+        const { error } = await window.npSb.from('netpulse_push').upsert({ endpoint: sub.endpoint, client_id: 'ADMIN', sub: sub.toJSON() });
+        if (error) throw error;
+        showToast('Listo, te avisaremos de cada comprobante', 'success');
+      } catch (e) { console.error(e); showToast('No se pudo activar: ' + (e.message || e), 'error'); }
+    };
+    menu.append(b);
+  })();
+</script>
 </body>
 </html>
