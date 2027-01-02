@@ -2737,7 +2737,7 @@ document.addEventListener('input', e => {
 
   let cred, lastData, lastVer;
   const FALLAS = {
-    'Sin internet': ['Desconectar router y antena 30 segundos', 'Revisar que los cables estén bien conectados', 'Ver que las luces del router enciendan'],
+    'Sin internet': ['Desconectar router y antena 30 segundos', 'Revisar que los cables estén bien conectados', 'Ver que las luces del router enciendan', 'Ver que la antena tenga luz'],
     'Internet lento': ['Reiniciar el router', 'Acercarme al router', 'Desconectar equipos que no uso'],
     'Antena dañada': ['No subirme a moverla', 'Revisar que el cable no esté roto'],
     'Otro problema': ['Reiniciar el router']
@@ -2811,6 +2811,9 @@ document.addEventListener('input', e => {
       <a class="block text-center w-full py-3 rounded-xl btn-glow-emerald text-sm font-semibold" target="_blank" rel="noopener" href="https://wa.me/52${WHATSAPP}?text=${encodeURIComponent('Hola, soy ' + c.name + ' (' + concept + '). Necesito ayuda.')}">Escríbenos por WhatsApp</a>
       ${reports.length ? `<details class="glass-panel rounded-3xl p-5" ${waiting ? 'open' : ''}><summary class="font-semibold cursor-pointer">Mis reportes</summary>
         ${reports.map(r => `<div class="flex justify-between gap-3 mt-3 text-sm"><span>${esc(r.motivo)}<br><small class="text-stone-400">${r.fecha ? new Date(r.fecha).toLocaleDateString('es-MX') : ''}</small></span><span class="self-start px-2 py-1 rounded-lg text-xs ${r.resuelto ? 'badge-glow-emerald' : 'badge-glow-amber'}">${r.resuelto ? 'Resuelto' : 'Recibido'}</span></div>`).join('')}</details>` : ''}
+      <details class="glass-panel rounded-3xl p-5"><summary class="font-semibold cursor-pointer">No tengo internet</summary>
+        <div class="grid grid-cols-2 gap-2 mt-3">${Object.keys(FALLAS).map(k => `<button type="button" data-falla="${k}" class="py-3 rounded-xl btn-glow-slate text-xs font-semibold">${k}</button>`).join('')}</div>
+        <div id="fallaAyuda" class="hidden space-y-2 mt-3 text-sm"></div></details>
       <details class="glass-panel rounded-3xl p-5"><summary class="font-semibold cursor-pointer">Reportar una falla</summary>
         <form id="faultForm" class="space-y-2 mt-3 text-sm">
           <select id="faultReason" class="${'w-full rounded-xl bg-stone-950 border border-white/10 px-3 py-3'}"><option>Sin internet</option><option>Internet lento</option><option>Se desconecta</option><option>Otro</option></select>
