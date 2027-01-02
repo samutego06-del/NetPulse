@@ -4296,15 +4296,30 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
   }
 </style>
 <style>
-  /* Hoja Anual compacta en celular: caben unos 6 meses */
+  /* Hoja Anual en celular: una tarjeta por cliente con sus 12 meses */
   @media screen and (max-width:760px) {
-    #annualWrap table { min-width:0 !important; width:max-content !important; }
-    #annualWrap th, #annualWrap td { padding:3px 2px !important; font-size:11px; }
-    #annualWrap th:first-child, #annualWrap td:first-child { width:112px; min-width:112px; max-width:112px; padding-left:6px !important; white-space:normal !important; line-height:1.2; font-size:12px; }
-    #annualWrap td:first-child * { white-space:normal !important; min-width:0; }
-    #adminView #annualBody button { width:32px !important; min-width:32px !important; height:32px !important; min-height:32px !important; padding:0 !important; border-radius:8px !important; }
-    #adminView #annualBody td:first-child button { width:24px !important; min-width:24px !important; height:32px !important; flex:none; }
-    #annualBody td:first-child > div { gap:6px !important; }
+    #annualWrap { max-height:none !important; overflow:visible !important; border:0 !important; }
+    #annualWrap table, #annualWrap tbody, #annualWrap tfoot { display:block; width:100% !important; min-width:0 !important; }
+    #annualWrap thead { display:none; }
+    #annualWrap tr { display:grid; grid-template-columns:repeat(6,1fr); gap:6px 2px; padding:12px 8px; margin-bottom:10px; border-radius:16px; background:#14100f; border:1px solid #ffffff14; }
+    #annualWrap tr[hidden] { display:none !important; }
+    #annualWrap td { display:block; position:static !important; background:none !important; padding:0 !important; text-align:center; font-size:11px; white-space:normal; }
+    #annualWrap td:first-child { grid-column:1 / -1; display:flex; align-items:center; gap:8px; text-align:left; font-size:14px; font-weight:700; padding-bottom:4px !important; }
+    #annualWrap td:nth-child(n+2)::before { display:block; margin-bottom:3px; font-size:10px; font-weight:600; color:#a8a29e; }
+    #annualWrap td:nth-child(2)::before { content:'Ene'; }
+    #annualWrap td:nth-child(3)::before { content:'Feb'; }
+    #annualWrap td:nth-child(4)::before { content:'Mar'; }
+    #annualWrap td:nth-child(5)::before { content:'Abr'; }
+    #annualWrap td:nth-child(6)::before { content:'May'; }
+    #annualWrap td:nth-child(7)::before { content:'Jun'; }
+    #annualWrap td:nth-child(8)::before { content:'Jul'; }
+    #annualWrap td:nth-child(9)::before { content:'Ago'; }
+    #annualWrap td:nth-child(10)::before { content:'Sep'; }
+    #annualWrap td:nth-child(11)::before { content:'Oct'; }
+    #annualWrap td:nth-child(12)::before { content:'Nov'; }
+    #annualWrap td:nth-child(13)::before { content:'Dic'; }
+    #adminView #annualBody button { width:38px !important; height:38px !important; min-height:38px !important; padding:0 !important; border-radius:10px !important; }
+    #adminView #annualBody td:first-child button { width:32px !important; height:32px !important; min-height:32px !important; flex:none; }
   }
 </style>
 </body>
