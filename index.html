@@ -332,6 +332,14 @@
   #dock.on { grid-template-columns:repeat(3,1fr); }
   @media (max-width:760px) { .solo-escritorio { display:none !important; } }
 </style>
+<style>
+  @property --llenado { syntax:"<angle>"; inherits:false; initial-value:0deg; }
+  .anillo { --llenado:var(--g); display:grid; place-items:center; width:132px; height:132px; margin:10px auto; border-radius:50%; background:radial-gradient(#17110f 60%,transparent 61%),conic-gradient(var(--c) var(--llenado),#2b2523 0); box-shadow:0 0 22px -8px var(--c); animation:llenar 1.2s cubic-bezier(.22,1,.36,1); cursor:pointer; }
+  .anillo b { display:block; font-size:38px; line-height:1; color:var(--c); }
+  .anillo small { color:#a8a29e; font-size:12px; }
+  @keyframes llenar { from { --llenado:0deg; } }
+  @media (prefers-reduced-motion:reduce) { .anillo { animation:none; } }
+</style>
 </head>
 <body class="selection:bg-orange-500/30 selection:text-orange-200">
   <!-- Pantalla de carga: trazo de neón -->
@@ -2739,8 +2747,8 @@ document.addEventListener('input', e => {
   const FALLAS = {
     'Sin internet': ['Desconectar router y antena 30 segundos', 'Revisar que los cables estén bien conectados', 'Ver que las luces del router enciendan', 'Ver que la antena tenga luz'],
     'Internet lento': ['Reiniciar el router', 'Acercarme al router', 'Desconectar equipos que no uso'],
-    'Antena dañada': ['No subirme a moverla', 'Revisar que el cable no esté roto'],
-    'Otro problema': ['Reiniciar el router']
+    'Se desconecta': ['No subirme a mover la antena', 'Revisar que el cable no esté roto'],
+    'Otro': ['Reiniciar el router']
   };
   async function rpc(name, body) {
     const r = await fetch(URL_.replace('portal_cliente', name), { method: 'POST', headers: { apikey: KEY, 'Content-Type': 'application/json' }, body: JSON.stringify(body) });
@@ -2748,6 +2756,15 @@ document.addEventListener('input', e => {
     if (name === 'portal_cliente') window.npCred = body;
     if (name !== 'portal_cliente') setTimeout(() => window.npNotify?.(), 300);
     return r.json().then(x => { if (name === 'portal_cliente' && x.aviso) x.aviso = window.npFiltrarAviso(x.aviso, body.p_id); return x; });
+  }
+  // Anillo con los días que faltan: de verde a amarillo al acercarse la fecha
+  function anillo(next, day) {
+    const dias = Math.round((next.date - today()) / 864e5);
+    const verde = Math.round(Math.max(0, Math.min(1, (dias - 3) / 12)) * 100);
+    const giro = Math.round(Math.min(1, dias / 31) * 360);
+    return `<button type="button" class="anillo" style="--c:color-mix(in srgb,#34d399 ${verde}%,#fbbf24);--g:${giro}deg" aria-label="Faltan ${dias} días para tu pago. Toca para repetir" onclick="this.replaceWith(this.cloneNode(true))">
+        <span><b>${dias}</b><small>${dias === 1 ? 'día' : 'días'}</small></span></button>
+      <p class="text-sm text-stone-300">Tu próximo pago: <b>${fmtMoney(next.rest)}</b>, el <b>${day(next.date)}</b></p>`;
   }
   function show(c, ver) {
     lastData = JSON.stringify(c); lastVer = ver;
@@ -2775,6 +2792,15 @@ document.addEventListener('input', e => {
       const active = y * 12 + m >= since && !(c.pauses || []).some(([a, b]) => y * 12 + m >= a && (b == null || y * 12 + m < b));
       return !paid && active && !(c.pendientes || {})[pKey(y, m)] && days >= 0 && days <= 3 ? { days, label: `${MONTHS[m]} ${y}` } : null;
     }).filter(Boolean);
+    // Primer mes sin pagar, aunque ya sea del año siguiente
+    let next;
+    for (let k = 0; k < 24 && !next; k++) {
+      const d = new Date(today().getFullYear(), today().getMonth() + k, 1), y = d.getFullYear(), m = d.getMonth(), t = y * 12 + m;
+      const paid = !!((y === 2026 ? c.payments : (c.later || {})[y]) || [])[m];
+      const active = t >= since && !(c.pauses || []).some(([a, b]) => t >= a && (b == null || t < b));
+      const date = dueDate(c, y, m);
+      if (!paid && active && !(c.pendientes || {})[pKey(y, m)] && date >= today()) next = { date, rest: c.price - ((c.abonos || {})[pKey(y, m)] || 0) };
+    }
     const reports = c.reportes || [], waiting = reports.filter(r => !r.resuelto).length;
     const day = d => d.toLocaleDateString('es-MX', { day: 'numeric', month: 'long' });
     const copyBtn = (label, value) => `<button type="button" data-copy="${value}" class="px-3 py-2 rounded-xl btn-glow-slate text-xs font-semibold">${label}</button>`;
@@ -2791,6 +2817,7 @@ document.addEventListener('input', e => {
           ${due.map(x => `<p class="text-sm">${x.label}, ${x.late ? 'venció' : 'vence'} el ${day(x.date)}</p>`).join('')}`
           : sent.length ? `<p class="text-2xl font-bold text-sky-300">Pago en revisión</p>`
           : `<p class="text-3xl font-bold text-emerald-300">Estás al día</p>`}
+        ${!total && next ? anillo(next, day) : ''}
         ${soon.map(x => `<p class="badge-glow-amber rounded-xl p-2 text-sm font-semibold">Tu pago de ${x.label} vence ${x.days === 0 ? 'hoy' : x.days === 1 ? 'mañana' : `en ${x.days} días`}</p>`).join('')}
         ${sent.length ? `<p class="text-sm text-sky-300">En revisión: ${sent.join(', ')}</p>` : ''}
       </div>
@@ -2811,15 +2838,14 @@ document.addEventListener('input', e => {
       <a class="block text-center w-full py-3 rounded-xl btn-glow-emerald text-sm font-semibold" target="_blank" rel="noopener" href="https://wa.me/52${WHATSAPP}?text=${encodeURIComponent('Hola, soy ' + c.name + ' (' + concept + '). Necesito ayuda.')}">Escríbenos por WhatsApp</a>
       ${reports.length ? `<details class="glass-panel rounded-3xl p-5" ${waiting ? 'open' : ''}><summary class="font-semibold cursor-pointer">Mis reportes</summary>
         ${reports.map(r => `<div class="flex justify-between gap-3 mt-3 text-sm"><span>${esc(r.motivo)}<br><small class="text-stone-400">${r.fecha ? new Date(r.fecha).toLocaleDateString('es-MX') : ''}</small></span><span class="self-start px-2 py-1 rounded-lg text-xs ${r.resuelto ? 'badge-glow-emerald' : 'badge-glow-amber'}">${r.resuelto ? 'Resuelto' : 'Recibido'}</span></div>`).join('')}</details>` : ''}
-      <details class="glass-panel rounded-3xl p-5"><summary class="font-semibold cursor-pointer">No tengo internet</summary>
-        <div class="grid grid-cols-2 gap-2 mt-3">${Object.keys(FALLAS).map(k => `<button type="button" data-falla="${k}" class="py-3 rounded-xl btn-glow-slate text-xs font-semibold">${k}</button>`).join('')}</div>
-        <div id="fallaAyuda" class="hidden space-y-2 mt-3 text-sm"></div></details>
       <details class="glass-panel rounded-3xl p-5"><summary class="font-semibold cursor-pointer">Reportar una falla</summary>
         <form id="faultForm" class="space-y-2 mt-3 text-sm">
-          <select id="faultReason" class="${'w-full rounded-xl bg-stone-950 border border-white/10 px-3 py-3'}"><option>Sin internet</option><option>Internet lento</option><option>Se desconecta</option><option>Otro</option></select>
+          <div class="grid grid-cols-2 gap-2">${Object.keys(FALLAS).map(k => `<button type="button" data-falla="${k}" class="py-3 rounded-xl btn-glow-slate text-xs font-semibold">${k}</button>`).join('')}</div>
+          <input type="hidden" id="faultReason"><div id="fallaAyuda" class="hidden space-y-2"></div>
+          <div id="faultSend" class="hidden space-y-2">
           <textarea id="faultDetail" maxlength="300" rows="3" placeholder="¿Qué pasa? (opcional)" class="w-full rounded-xl bg-stone-950 border border-white/10 px-3 py-3"></textarea>
-          <button class="w-full py-3 rounded-xl btn-glow-orange font-semibold">Enviar reporte</button>
-          <p id="faultMsg" role="alert"></p></form></details>
+          <button class="w-full py-3 rounded-xl btn-glow-orange font-semibold">Sigue igual: enviar reporte</button>
+          <p id="faultMsg" role="alert"></p></div></form></details>
       <details class="glass-panel rounded-3xl p-5"><summary class="font-semibold cursor-pointer">Cambiar mi NIP</summary>
         <form id="nipForm" class="space-y-2 mt-3 text-sm">
           ${['nipNew', 'nipRepeat'].map((id, i) => `<input id="${id}" type="password" inputmode="numeric" maxlength="6" data-digits="6" required autocomplete="new-password" placeholder="${i ? 'Repite el NIP nuevo' : 'NIP nuevo de 6 números'}" class="w-full rounded-xl bg-stone-950 border border-white/10 px-3 py-3">`).join('')}
@@ -2837,14 +2863,10 @@ document.addEventListener('input', e => {
     view.querySelectorAll('[data-falla]').forEach(b => b.onclick = () => {
       const k = b.dataset.falla, box = $('fallaAyuda'), steps = FALLAS[k];
       view.querySelectorAll('[data-falla]').forEach(x => x.className = `py-3 rounded-xl ${x === b ? 'btn-glow-orange' : 'btn-glow-slate'} text-xs font-semibold`);
-      box.innerHTML = `<p class="font-semibold">Prueba esto primero:</p>${steps.map(t => `<label class="flex gap-3 items-start p-2 rounded-xl bg-black/30"><input type="checkbox" class="mt-1 w-4 h-4 accent-orange-500"><span>${t}</span></label>`).join('')}
-        <a target="_blank" rel="noopener" class="block text-center py-3 rounded-xl btn-glow-rose font-semibold">Sigue igual: reportar por WhatsApp</a>`;
-      const link = box.querySelector('a');
-      const update = () => {
-        const done = [...box.querySelectorAll('input')].map((x, i) => x.checked ? steps[i] : '').filter(Boolean);
-        link.href = `https://wa.me/52${WHATSAPP}?text=${encodeURIComponent(`Hola, soy ${c.name} (${concept}). Reporto: ${k}.${done.length ? ' Ya intenté: ' + done.join('; ') + '.' : ''}`)}`;
-      };
-      box.onchange = update; update(); box.classList.remove('hidden');
+      box.innerHTML = `<p class="font-semibold">Prueba esto primero:</p>${steps.map(t => `<label class="flex gap-3 items-start p-2 rounded-xl bg-black/30"><input type="checkbox" class="mt-1 w-4 h-4 accent-orange-500"><span>${t}</span></label>`).join('')}`;
+      $('faultReason').value = k;
+      $('faultSend').classList.remove('hidden');
+      box.classList.remove('hidden');
     });
     $('clientExit').onclick = () => { cred = null; view.innerHTML = ''; showRoleGate(); };
     $('nipForm').onsubmit = async e => {
@@ -2864,7 +2886,7 @@ document.addEventListener('input', e => {
       const form = e.target, button = form.querySelector('button'), msg = $('faultMsg');
       button.disabled = true;
       try {
-        const r = await rpc('reportar_falla', { ...cred, p_motivo: $('faultReason').value, p_detalle: $('faultDetail').value.trim() });
+        const r = await rpc('reportar_falla', { ...cred, p_motivo: $('faultReason').value, p_detalle: [$('faultDetail').value.trim(), [...$('fallaAyuda').querySelectorAll('input:checked')].map(x => x.parentElement.textContent.trim()).join('; ').replace(/^(.)/, 'Ya intenté: $1')].filter(Boolean).join(' · ').slice(0, 300) });
         msg.textContent = r.error || 'Reporte enviado. Te contactaremos.';
         if (!r.error) { showToast('Reporte enviado', 'success'); show(await rpc('portal_cliente', cred)); }
         else button.disabled = false;
