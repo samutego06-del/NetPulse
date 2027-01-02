@@ -1658,28 +1658,61 @@
       showToast('Gasto eliminado', 'info');
     }
 
+    let verResueltos = false;
+    function mostrarTickets(resueltos) { verResueltos = resueltos; renderTickets(); }
+
+    // WhatsApp al cliente del reporte, con el mensaje listo
+    function botonWaTicket(t) {
+      const c = state.clients.find(x => x.id === t.clientId);
+      let tel = String(c?.phone || '').replace(/\D/g, '');
+      if (!tel) return '';
+      if (tel.length === 10) tel = '52' + tel;
+      const msg = encodeURIComponent(`Hola ${String(t.clientName).split(' ')[0]}, ya estoy revisando tu reporte: ${t.reason}.`);
+      return `<a href="https://wa.me/${tel}?text=${msg}" target="_blank" rel="noopener noreferrer" class="flex items-center justify-center min-h-[44px] px-4 rounded-xl btn-glow-emerald text-xs font-semibold">WhatsApp</a>`;
+    }
+
+    // Cuándo llegó el reporte y cuánto lleva esperando
+    const fechaDe = t => new Date(t.date || t.fecha || Number(String(t.id).match(/\d{12,}/)?.[0]) || NaN);
+    function espera(t) {
+      const f = fechaDe(t);
+      if (isNaN(f)) return '';
+      const min = Math.max(0, Math.round((Date.now() - f) / 60000));
+      const hace = min < 60 ? `${min} min` : min < 1440 ? `${Math.round(min / 60)} h` : `${Math.floor(min / 1440)} día${min < 2880 ? '' : 's'}`;
+      return `<p class="text-[11px] mt-1 ${min >= 1440 ? 'text-rose-300 font-bold' : 'text-stone-400'}">⏱ Hace ${hace} · ${f.toLocaleString('es-MX', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' })}</p>`;
+    }
+
+    // Notificación al cliente cuando se resuelve su reporte
+    async function avisarResuelto(t) {
+      if (!window.npSb || !navigator.onLine) return;
+      const { data, error } = await window.npSb.functions.invoke('notificar', { body: { title: 'Tu reporte quedó resuelto', body: `Ya atendimos: ${t.reason}. Si sigue igual, repórtalo de nuevo en la app.`, ids: [String(t.clientId).toUpperCase()] } });
+      if (error) return showToast('Resuelto, pero no se pudo avisar al cliente', 'warn');
+      showToast(data.sent ? 'Se avisó al cliente' : 'El cliente no tiene notificaciones activadas', data.sent ? 'success' : 'info');
+    }
+
     function renderTickets() {
       const el = document.getElementById('ticketsList');
-      if (!state.tickets.length) {
-        el.innerHTML = `<p class="text-xs text-stone-400">No hay reportes de falla registrados.</p>`;
-        return;
-      }
-      el.innerHTML = state.tickets.slice().reverse().map(t => `
-        <div class="rounded-2xl p-4 bg-stone-950/60 border border-white/10 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      const abiertos = state.tickets.filter(t => !t.resolved), resueltos = state.tickets.filter(t => t.resolved);
+      const lista = verResueltos ? resueltos.slice().reverse() : abiertos.slice().sort((a, b) => (fechaDe(a) - fechaDe(b)) || 0);
+      const pestana = (r, texto, n) => `<button type="button" onclick="mostrarTickets(${r})" aria-pressed="${verResueltos === r}" class="flex-1 min-h-[40px] rounded-xl text-xs font-semibold ${verResueltos === r ? 'btn-glow-orange' : 'btn-glow-slate'}">${texto} (${n})</button>`;
+      const filas = lista.map(t => verResueltos ? `
+        <div class="rounded-xl px-3 py-2 bg-stone-950/60 border border-white/10 flex items-center justify-between gap-3">
+          <p class="min-w-0 truncate text-sm text-white">${escapeHTML(t.clientName)} <span class="text-xs text-stone-400">· ${escapeHTML(t.reason)}</span></p>
+          <button type="button" onclick="toggleTicketResolved('${escapeHTML(t.id)}')" class="shrink-0 px-3 py-1.5 rounded-lg btn-glow-slate text-[11px] font-semibold">Reabrir</button>
+        </div>` : `
+        <div class="rounded-2xl p-4 bg-stone-950/60 border border-amber-400/30 space-y-3">
           <div>
-            <div class="flex items-center gap-2 flex-wrap">
-              <span class="font-mono text-xs text-orange-400">${escapeHTML(t.clientId)}</span>
-              <span class="text-sm font-bold text-white">${escapeHTML(t.clientName)}</span>
-              <span class="px-2.5 py-0.5 rounded-full text-[10px] font-bold ${t.resolved ? 'badge-glow-emerald' : 'badge-glow-amber'}">${t.resolved ? 'Resuelto' : 'Abierto'}</span>
-            </div>
+            <p class="text-sm font-bold text-white"><span class="font-mono text-xs text-orange-400">${escapeHTML(t.clientId)}</span> ${escapeHTML(t.clientName)}</p>
             <p class="text-xs text-rose-300 mt-1 font-semibold">${escapeHTML(t.reason)}</p>
             <p class="text-xs text-stone-300 mt-0.5">${escapeHTML(t.detail || 'Sin detalle adicional')}</p>
+            ${espera(t)}
           </div>
-          <button onclick="toggleTicketResolved('${escapeHTML(t.id)}')" class="px-3 py-1.5 rounded-xl text-xs font-semibold ${t.resolved ? 'btn-glow-slate' : 'btn-glow-emerald'}">
-            ${t.resolved ? 'Reabrir' : 'Marcar resuelto'}
-          </button>
-        </div>
-      `).join('');
+          <div class="grid grid-flow-col auto-cols-fr gap-2">
+            ${botonWaTicket(t)}
+            <button type="button" onclick="toggleTicketResolved('${escapeHTML(t.id)}')" class="min-h-[44px] rounded-xl btn-glow-slate text-xs font-semibold">Marcar resuelto</button>
+          </div>
+        </div>`).join('');
+      el.innerHTML = `<div class="flex gap-2">${pestana(false, 'Abiertos', abiertos.length)}${pestana(true, 'Resueltos', resueltos.length)}</div>`
+        + (filas || `<p class="text-xs text-stone-400 py-3 text-center">${verResueltos ? 'Todavía no hay reportes resueltos.' : 'No tienes reportes pendientes 🎉'}</p>`);
     }
 
     function toggleTicketResolved(id) {
@@ -1688,6 +1721,7 @@
         t.resolved = !t.resolved;
         saveState();
         renderAll();
+        if (t.resolved) avisarResuelto(t);
       }
     }
 
@@ -4321,6 +4355,10 @@ button, a, summary, input, select, textarea, label { touch-action:manipulation; 
     #adminView #annualBody button { width:38px !important; height:38px !important; min-height:38px !important; padding:0 !important; border-radius:10px !important; }
     #adminView #annualBody td:first-child button { width:32px !important; height:32px !important; min-height:32px !important; flex:none; }
   }
+</style>
+<style>
+  /* Reportes resueltos en una sola línea también en celular */
+  #adminView #ticketsList .truncate + button { min-height:34px; }
 </style>
 </body>
 </html>
